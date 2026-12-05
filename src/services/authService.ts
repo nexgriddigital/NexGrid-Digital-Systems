@@ -1,3 +1,4 @@
+/** Authenticated studio administrator profile. */
 export interface AdminUser {
   id: string;
   name: string;
@@ -12,6 +13,7 @@ const CREDENTIALS_KEY = 'nexgrid_admin_credentials';
 export const DEFAULT_ADMIN_EMAIL = 'nexgriddigital@gmail.com';
 export const DEFAULT_ADMIN_PASSWORD = 'nexgrid2026!';
 
+/** Reads custom studio credentials from localStorage, falling back to defaults. */
 export function getStoredCredentials(): { email: string; pass: string } {
   try {
     const raw = localStorage.getItem(CREDENTIALS_KEY);
@@ -27,6 +29,7 @@ export function getStoredCredentials(): { email: string; pass: string } {
   return { email: DEFAULT_ADMIN_EMAIL, pass: DEFAULT_ADMIN_PASSWORD };
 }
 
+/** Persists updated administrator credentials locally. */
 export function saveCredentials(email: string, pass: string): void {
   try {
     localStorage.setItem(CREDENTIALS_KEY, JSON.stringify({ email, pass }));
@@ -35,9 +38,10 @@ export function saveCredentials(email: string, pass: string): void {
   }
 }
 
+/** Restores the active administrator session from local or session storage. */
 export function getAdminSession(): AdminUser | null {
   try {
-    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY) ?? sessionStorage.getItem(AUTH_STORAGE_KEY);
     if (raw) {
       return JSON.parse(raw) as AdminUser;
     }

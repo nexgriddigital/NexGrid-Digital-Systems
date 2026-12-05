@@ -34,10 +34,10 @@ export const ScrollProgressBar: React.FC = () => {
   return (
     <div
       aria-hidden="true"
-      className="fixed top-0 left-0 right-0 z-50 h-[3px] w-full pointer-events-none bg-slate-200/30"
+      className="fixed top-0 left-0 right-0 z-50 h-[3px] w-full pointer-events-none bg-[#23262B]/60"
     >
       <div
-        className="h-full bg-linear-to-r from-blue-600 via-sky-500 to-teal-400 transition-transform duration-75 ease-out origin-left shadow-xs"
+        className="h-full bg-linear-to-r from-[#3A3E45] via-[#C8CCD1] to-[#FFFFFF] transition-transform duration-75 ease-out origin-left shadow-xs"
         style={{
           transform: `scaleX(${scrollProgress})`,
         }}

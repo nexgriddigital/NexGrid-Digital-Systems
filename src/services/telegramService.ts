@@ -53,6 +53,12 @@ export function saveTelegramConfig(config: TelegramConfig): void {
   }
 }
 
+/** Extracts a readable error message from an unknown rejection value. */
+function getErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+/** Formats an HTML notification message for Telegram Bot API delivery. */
 export function formatConsultationHtml(data: ConsultationSubmission): string {
   const addonsFormatted = data.estimate.addonsList.length > 0
     ? data.estimate.addonsList.map((a) => `  • ${a}`).join('\n')
@@ -87,6 +93,7 @@ ${data.notes ? data.notes : 'No extra notes provided.'}
 <i>Timestamp: ${new Date().toLocaleString()}</i>`;
 }
 
+/** Formats a plain-text consultation summary for direct Telegram links and `.txt` downloads. */
 export function formatConsultationPlainText(data: ConsultationSubmission): string {
   const addonsFormatted = data.estimate.addonsList.length > 0
     ? data.estimate.addonsList.map((a) => `• ${a}`).join('\n')
@@ -115,6 +122,7 @@ ${data.notes || 'None'}
 Date: ${new Date().toLocaleString()}`;
 }
 
+/** Dispatches a consultation lead to the configured Telegram Bot and returns a fallback direct chat URL. */
 export async function sendTelegramNotification(data: ConsultationSubmission): Promise<{
   success: boolean;
   error?: string;
@@ -146,17 +154,16 @@ export async function sendTelegramNotification(data: ConsultationSubmission): Pr
       const resJson = await response.json();
       if (resJson.ok) {
         return { success: true, directUrl };
-      } else {
-        return {
-          success: false,
-          error: resJson.description || 'Telegram Bot rejected the message.',
-          directUrl,
-        };
       }
-    } catch (err: any) {
       return {
         success: false,
-        error: err?.message || 'Network error connecting to Telegram Bot API.',
+        error: resJson.description || 'Telegram Bot rejected the message.',
+        directUrl,
+      };
+    } catch (err: unknown) {
+      return {
+        success: false,
+        error: getErrorMessage(err, 'Network error connecting to Telegram Bot API.'),
         directUrl,
       };
     }
@@ -170,6 +177,7 @@ export async function sendTelegramNotification(data: ConsultationSubmission): Pr
   };
 }
 
+/** Forwards footer newsletter signups to the studio Telegram channel. */
 export async function sendNewsletterSubscriber(email: string): Promise<{ success: boolean; error?: string }> {
   const config = getTelegramConfig();
   if (config.botToken && config.chatId) {
@@ -187,13 +195,14 @@ export async function sendNewsletterSubscriber(email: string): Promise<{ success
       });
       const resJson = await response.json();
       return { success: !!resJson.ok, error: resJson.description };
-    } catch (e: any) {
-      return { success: false, error: e?.message };
+    } catch (err: unknown) {
+      return { success: false, error: getErrorMessage(err, 'Network error subscribing to newsletter.') };
     }
   }
   return { success: false, error: 'NO_TOKEN_CONFIGURED' };
 }
 
+/** Queries recent bot updates to automatically resolve the owner's personal Telegram Chat ID. */
 export async function autoDetectChatId(botToken: string): Promise<{
   success: boolean;
   chatId?: string;
@@ -250,11 +259,12 @@ export async function autoDetectChatId(botToken: string): Promise<{
       botUsername,
       error: 'Could not find a Chat ID in recent messages. Please send a message to your bot first.',
     };
-  } catch (err: any) {
-    return { success: false, error: err?.message || 'Network error fetching Telegram updates.' };
+  } catch (err: unknown) {
+    return { success: false, error: getErrorMessage(err, 'Network error fetching Telegram updates.') };
   }
 }
 
+/** Sends a test message through the configured Telegram Bot to verify connectivity. */
 export async function testTelegramBot(token: string, chatId: string): Promise<{ success: boolean; error?: string }> {
   const cleanToken = token.trim();
   const cleanChatId = chatId.trim();
@@ -285,22 +295,22 @@ export async function testTelegramBot(token: string, chatId: string): Promise<{ 
     if (res.ok) {
       return { success: true };
     }
-    
+
     // Provide user-friendly translation for common Telegram bot error codes
     if (res.description && res.description.toLowerCase().includes("bot can't send messages to the bot")) {
       return {
         success: false,
-        error: `Telegram error: A bot cannot send messages to itself. You must use your personal numeric Telegram Chat ID (not the bot's ID).`,
+        error: 'Telegram error: A bot cannot send messages to itself. You must use your personal numeric Telegram Chat ID (not the bot\'s ID).',
       };
     }
-    if (res.description && res.description.toLowerCase().includes("chat not found")) {
+    if (res.description && res.description.toLowerCase().includes('chat not found')) {
       return {
         success: false,
-        error: `Chat not found. Make sure you have opened your bot in Telegram and clicked "Start" before sending messages.`,
+        error: 'Chat not found. Make sure you have opened your bot in Telegram and clicked "Start" before sending messages.',
       };
     }
     return { success: false, error: res.description || 'Failed to send test message.' };
-  } catch (e: any) {
-    return { success: false, error: e?.message || 'Network error testing Telegram Bot.' };
+  } catch (err: unknown) {
+    return { success: false, error: getErrorMessage(err, 'Network error testing Telegram Bot.') };
   }
 }

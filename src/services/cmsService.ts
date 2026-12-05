@@ -139,6 +139,7 @@ const INITIAL_DEMO_LEADS: ClientLead[] = [
   },
 ];
 
+/** Retrieves live CMS copy and blog articles from localStorage or studio defaults. */
 export function getCMSContent(): CMSContent {
   try {
     const raw = localStorage.getItem(CMS_STORAGE_KEY);
@@ -152,6 +153,7 @@ export function getCMSContent(): CMSContent {
   return INITIAL_CMS_CONTENT;
 }
 
+/** Saves CMS changes locally and broadcasts a live update event to subscribed sections. */
 export function saveCMSContent(content: CMSContent): void {
   try {
     localStorage.setItem(CMS_STORAGE_KEY, JSON.stringify(content));
@@ -161,6 +163,7 @@ export function saveCMSContent(content: CMSContent): void {
   }
 }
 
+/** Restores CMS copy and articles back to initial studio defaults. */
 export function resetCMSContent(): CMSContent {
   try {
     localStorage.removeItem(CMS_STORAGE_KEY);
@@ -171,6 +174,7 @@ export function resetCMSContent(): CMSContent {
   return INITIAL_CMS_CONTENT;
 }
 
+/** Reads captured client inquiries for display in the Admin CMS leads tab. */
 export function getClientLeads(): ClientLead[] {
   try {
     const raw = localStorage.getItem(LEADS_STORAGE_KEY);
@@ -183,12 +187,13 @@ export function getClientLeads(): ClientLead[] {
   return INITIAL_DEMO_LEADS;
 }
 
+/** Appends a new client inquiry record and notifies live listeners. */
 export function saveClientLead(lead: Omit<ClientLead, 'id' | 'dateReceived' | 'status'>): ClientLead {
   const current = getClientLeads();
   const newLead: ClientLead = {
     ...lead,
     id: `lead-${Date.now()}`,
-    dateReceived: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', ' + new Date().toLocaleDateString(),
+    dateReceived: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}, ${new Date().toLocaleDateString()}`,
     status: 'new',
   };
 
@@ -202,6 +207,7 @@ export function saveClientLead(lead: Omit<ClientLead, 'id' | 'dateReceived' | 's
   return newLead;
 }
 
+/** Updates the pipeline status of an existing client lead. */
 export function updateLeadStatus(id: string, status: ClientLead['status']): void {
   const current = getClientLeads();
   const updated = current.map((item) => (item.id === id ? { ...item, status } : item));
@@ -213,6 +219,7 @@ export function updateLeadStatus(id: string, status: ClientLead['status']): void
   }
 }
 
+/** Removes a client lead record by ID. */
 export function deleteClientLead(id: string): void {
   const current = getClientLeads();
   const updated = current.filter((item) => item.id !== id);

@@ -18,7 +18,6 @@ const SECTIONS: SectionItem[] = [
 
 export const SectionNavDots: React.FC = () => {
   const [activeSection, setActiveSection] = useState<string>('top');
-  const [isVisible, setIsVisible] = useState<boolean>(true);
 
   const determineActiveSection = useCallback(() => {
     const scrollPosition = window.scrollY + window.innerHeight * 0.35;
@@ -71,7 +70,7 @@ export const SectionNavDots: React.FC = () => {
       aria-label="Section navigation"
       className="hidden md:flex fixed right-4 lg:right-6 top-1/2 -translate-y-1/2 z-40 flex-col items-center"
     >
-      <div className="flex flex-col items-center gap-2.5 p-2 rounded-full bg-white/75 backdrop-blur-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all">
+      <div className="flex flex-col items-center gap-2.5 p-2 rounded-full bg-[#23262B]/90 backdrop-blur-md border border-[#3A3E45] shadow-lg transition-all">
         {SECTIONS.map((section) => {
           const isActive = activeSection === section.id;
 
@@ -80,10 +79,9 @@ export const SectionNavDots: React.FC = () => {
               {/* Tooltip on hover */}
               <div
                 role="tooltip"
-                className="pointer-events-none absolute right-7 px-2.5 py-1 rounded-md bg-slate-900 text-white text-[11px] font-semibold tracking-wide shadow-md opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 whitespace-nowrap z-50 flex items-center gap-1.5"
+                className="pointer-events-none absolute right-7 px-2.5 py-1 rounded-md bg-[#23262B] border border-[#3A3E45] text-[#F5F6F7] text-[11px] font-semibold tracking-wide shadow-md opacity-0 -translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 transition-all duration-150 whitespace-nowrap z-50"
               >
                 <span>{section.label}</span>
-                <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
               </div>
 
               {/* Dot Button */}
@@ -92,13 +90,13 @@ export const SectionNavDots: React.FC = () => {
                 onClick={() => scrollToSection(section.id)}
                 aria-label={`Scroll to ${section.label} section`}
                 aria-current={isActive ? 'true' : undefined}
-                className="relative flex items-center justify-center p-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 rounded-full"
+                className="relative flex items-center justify-center p-1 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C8CCD1] rounded-full"
               >
                 <span
                   className={`block rounded-full transition-all duration-300 ${
                     isActive
-                      ? 'w-2 h-5 bg-linear-to-b from-blue-600 via-sky-500 to-teal-400 shadow-xs'
-                      : 'w-2 h-2 bg-slate-300 group-hover:bg-slate-400 group-hover:scale-125'
+                      ? 'w-2 h-5 bg-linear-to-b from-[#FFFFFF] via-[#F5F6F7] to-[#C8CCD1] shadow-xs'
+                      : 'w-2 h-2 bg-[#3A3E45] group-hover:bg-[#C8CCD1] group-hover:scale-125'
                   }`}
                 />
               </button>
