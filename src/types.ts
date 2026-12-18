@@ -11,6 +11,9 @@ export type PortfolioFilter = 'all' | ProjectCategory;
 /** Page volume tier used by the interactive cost estimator. */
 export type PageScope = 'starter' | 'medium' | 'enterprise';
 
+/** Supported quote display currencies in the estimator. */
+export type EstimateCurrency = 'ETB' | 'USD';
+
 /** Available navigation tabs inside the Admin CMS dashboard. */
 export type AdminTabId = 'copy' | 'blog' | 'media' | 'leads' | 'security';
 
@@ -58,7 +61,7 @@ export interface FaqItem {
 /** Baseline price and schedule configuration for a project category. */
 export interface PricingPreset {
   title: string;
-  basePrice: number;
+  basePriceEtb: number;
   baseDays: number;
   description: string;
 }
@@ -76,6 +79,7 @@ export interface EstimatorAddons {
 export interface EstimatorState {
   projectType: ProjectCategory;
   pageScope: PageScope;
+  currency: EstimateCurrency;
   addons: EstimatorAddons;
 }
 
@@ -109,8 +113,11 @@ export interface ProjectWork {
   subtitle: string;
   headline: string;
   description: string;
+  imageUrl: string;
+  imageAlt: string;
   highlightBadge?: string;
   featuredQuote?: string;
+  quoteAuthor?: string;
   metrics: { label: string; value: string }[];
   deliverables: string[];
   techStack: string[];

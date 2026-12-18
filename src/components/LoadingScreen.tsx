@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { BRAND_LOGO_PATH } from '../data/agencyData';
 
 interface LoadingScreenProps {
   /** Invoked once the intro sequence finishes so the parent can unmount the overlay. */
@@ -7,14 +8,14 @@ interface LoadingScreenProps {
 }
 
 /**
- * Full-screen branded intro loader showcasing the NexGrid Digital emblem and name
- * on a brushed-metal backdrop before revealing the main landing page.
+ * Crisp pure-white branded loading screen featuring the crystalline blue phoenix
+ * rising softly above the NexGrid Digital wordmark and a glacial-blue progress bar.
  */
 export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onComplete }) => {
   const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
-    const durationMs = prefersReducedMotion ? 220 : 1350;
+    const durationMs = prefersReducedMotion ? 200 : 1250;
     const timer = window.setTimeout(onComplete, durationMs);
     return () => window.clearTimeout(timer);
   }, [onComplete, prefersReducedMotion]);
@@ -26,76 +27,66 @@ export const LoadingScreen: React.FC<LoadingScreenProps> = ({ onComplete }) => {
       initial={{ opacity: 1 }}
       exit={{
         opacity: 0,
-        scale: prefersReducedMotion ? 1 : 1.02,
-        transition: { duration: prefersReducedMotion ? 0.15 : 0.45, ease: [0.22, 1, 0.36, 1] },
+        scale: prefersReducedMotion ? 1 : 1.015,
+        transition: { duration: prefersReducedMotion ? 0.14 : 0.4, ease: [0.16, 1, 0.3, 1] },
       }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-brushed-metal px-6 text-[#F5F6F7]"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden bg-glacial-hero px-6 text-[#0B1C2E]"
     >
-      {/* Subtle architectural circuit grid & chamfered corners */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-circuit-grid opacity-45" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 h-56 w-56 border-r border-b border-[#3A3E45]/40 bg-[#23262B]/65 [clip-path:polygon(0_0,100%_0,0_100%)]"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute right-0 bottom-0 h-64 w-64 bg-[#23262B]/60 [clip-path:polygon(100%_0,100%_100%,0_100%)]"
-      />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-glacial-grid opacity-70" />
 
-      <div className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
-        {/* Branded Logo Frame with subtle metallic sheen sweep */}
+      <div className="relative z-10 flex w-full max-w-xs flex-col items-center text-center">
+        {/* Crystalline Blue Phoenix Mark blended seamlessly onto the white canvas */}
         <motion.div
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.92, y: 12 }}
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, scale: 0.9, y: 16 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0.1 : 0.55, ease: [0.22, 1, 0.36, 1] }}
-          className="relative w-64 sm:w-72 overflow-hidden rounded-2xl border border-[#3A3E45] bg-[#141619] shadow-2xl shadow-black/70"
+          transition={{ duration: prefersReducedMotion ? 0.1 : 0.6, ease: [0.16, 1, 0.3, 1] }}
+          className="relative flex h-44 w-44 items-center justify-center"
         >
-          <img
-            src="/assets/aistudio/IMG_2344_09c9261d.JPG"
-            alt="NexGrid Digital Logo"
-            className="block aspect-video w-full object-cover"
-          />
-
           {!prefersReducedMotion && (
             <motion.div
               aria-hidden="true"
-              initial={{ x: '-120%' }}
-              animate={{ x: '140%' }}
-              transition={{ duration: 0.9, delay: 0.25, ease: [0.22, 1, 0.36, 1] }}
-              className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12 bg-linear-to-r from-transparent via-white/15 to-transparent"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute inset-4 rounded-full bg-sky-200/35 blur-2xl"
             />
           )}
+          <img
+            src={BRAND_LOGO_PATH}
+            alt="NexGrid Digital Phoenix Logo"
+            className="logo-blend relative z-10 h-full w-full object-contain"
+          />
         </motion.div>
 
-        {/* Brand Title & Studio Descriptor */}
+        {/* Brand Wordmark */}
         <motion.div
-          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 10 }}
+          initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0.1 : 0.5, delay: prefersReducedMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
-          className="mt-6 space-y-1.5"
+          transition={{ duration: prefersReducedMotion ? 0.1 : 0.45, delay: prefersReducedMotion ? 0 : 0.16, ease: [0.16, 1, 0.3, 1] }}
+          className="mt-4 space-y-1"
         >
-          <div className="font-display text-2xl sm:text-3xl font-extrabold tracking-[0.14em] text-metallic-silver uppercase">
-            NexGrid Digital
+          <div className="font-display text-3xl font-bold tracking-tight text-[#0B1C2E]">
+            NexGrid <span className="text-glacial-gradient">Digital</span>
           </div>
-          <div className="font-mono-code text-[11px] font-medium tracking-[0.28em] text-[#C8CCD1] uppercase">
-            Web Engineering Studio
-          </div>
+          <p className="text-xs font-medium tracking-wide text-[#5A7388]">
+            Modern Web Engineering Studio
+          </p>
         </motion.div>
 
-        {/* Precision Silver Progress Bar (compositor scaleX only) */}
+        {/* Glacial-Blue Hairline Progress Indicator */}
         <div
           aria-hidden="true"
-          className="mt-6 h-[3px] w-48 overflow-hidden rounded-full bg-[#23262B] ring-1 ring-[#3A3E45]/70"
+          className="mt-6 h-[3px] w-40 overflow-hidden rounded-full bg-[#E0F2FE]"
         >
           <motion.div
             initial={{ scaleX: 0 }}
             animate={{ scaleX: 1 }}
             transition={{
-              duration: prefersReducedMotion ? 0.15 : 1.05,
-              delay: prefersReducedMotion ? 0 : 0.12,
-              ease: [0.22, 1, 0.36, 1],
+              duration: prefersReducedMotion ? 0.15 : 0.95,
+              delay: prefersReducedMotion ? 0 : 0.1,
+              ease: [0.16, 1, 0.3, 1],
             }}
-            className="h-full w-full origin-left bg-linear-to-r from-[#3A3E45] via-[#C8CCD1] to-[#FFFFFF]"
+            className="h-full w-full origin-left bg-linear-to-r from-[#075985] via-[#0EA5E9] to-[#66CCFF]"
           />
         </div>
       </div>

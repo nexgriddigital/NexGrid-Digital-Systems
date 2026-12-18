@@ -1,17 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import {
-  ArrowRight,
-  CheckCircle2,
-  ShieldCheck,
-  Clock,
-  Zap,
-  Layers,
-  ShoppingBag,
-  Globe,
-  Sparkles,
-  LucideIcon,
-} from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
+import { BRAND_LOGO_PATH, studioProofStats } from '../data/agencyData';
 import { getCMSContent, CMSContent } from '../services/cmsService';
 
 interface HeroProps {
@@ -25,8 +15,8 @@ type HeroPackageKey = 'marketing' | 'ecommerce' | 'webapp';
 
 interface HeroPackageConfig {
   name: string;
-  icon: LucideIcon;
   priceFrom: string;
+  usdHint: string;
   timeline: string;
   idealFor: string;
   highlights: string[];
@@ -35,51 +25,48 @@ interface HeroPackageConfig {
 const HERO_PACKAGES: Record<HeroPackageKey, HeroPackageConfig> = {
   marketing: {
     name: 'Business Website',
-    icon: Globe,
     priceFrom: 'From ETB 35,000',
-    timeline: '2 to 3 weeks',
-    idealFor: 'Professional services, consultancies, local practices, and emerging companies.',
+    usdHint: '~$280 USD',
+    timeline: '2–3 weeks',
+    idealFor: 'Consultancies, clinics, agencies, and growing businesses.',
     highlights: [
-      'Mobile-first responsive design tested on all devices',
-      'Sub-second page load times (Lighthouse 95+ score)',
-      'Google SEO structure so clients find you locally',
-      'Intuitive CMS to update text, photos, and team anytime',
-      'Direct inquiry forms connected to your email or WhatsApp',
+      'Mobile-first design verified across phones and tablets',
+      'Sub-second page load speeds and search-ready structure',
+      'Easy content editor to update text and photos anytime',
+      'Inquiry forms routed straight to email and Telegram',
     ],
   },
   ecommerce: {
     name: 'E-Commerce Store',
-    icon: ShoppingBag,
     priceFrom: 'From ETB 75,000',
-    timeline: '3 to 5 weeks',
-    idealFor: 'Retail brands, boutiques, product sellers, and wholesale distributors.',
+    usdHint: '~$600 USD',
+    timeline: '3–5 weeks',
+    idealFor: 'Retail brands, boutiques, and direct-to-consumer shops.',
     highlights: [
-      'Integrated local payments (Telebirr, Chapa, CBE Birr & Cards)',
-      'Frictionless slide-out cart & 1-tap mobile checkout',
-      'Organized product catalog with variations and high-res gallery',
-      'Automated order confirmation emails to you and your buyers',
-      'Zero ongoing transaction cuts taken by our agency',
+      'Telebirr, Chapa, CBE Birr, and Stripe card checkouts',
+      'Fast slide-out cart drawer and streamlined mobile flow',
+      'Organized product catalog with variants and high-res images',
+      'Automated order confirmation receipts with zero agency cuts',
     ],
   },
   webapp: {
     name: 'Custom Web Portal',
-    icon: Layers,
     priceFrom: 'From ETB 90,000',
-    timeline: '4 to 6 weeks',
-    idealFor: 'Businesses needing client logins, intake workflows, or self-serve dashboards.',
+    usdHint: '~$720 USD',
+    timeline: '4–6 weeks',
+    idealFor: 'Teams replacing email threads and spreadsheets with web tools.',
     highlights: [
-      'Secure user authentication with personal client dashboards',
-      'Automated file sharing, document generation, and intake forms',
-      'Modern React & Node architecture built to scale',
-      'Connected with your existing email and workflow tools',
-      'Rock-solid database security and encrypted data handling',
+      'Secure sign-in with personalized client dashboards',
+      'File uploads, invoice history, and downloadable PDFs',
+      'Self-serve booking and milestone approval workflows',
+      'Modern React architecture connected to your tools',
     ],
   },
 };
 
-const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
-/** Above-the-fold hero section with live CMS copy and an interactive build-type preview card. */
+/** Above-the-fold hero pairing the glacial phoenix identity with an interactive scope preview and proof strip. */
 export const Hero: React.FC<HeroProps> = ({ onOpenEstimator, onOpenContact }) => {
   const [selectedPackage, setSelectedPackage] = useState<HeroPackageKey>('marketing');
   const [cmsContent, setCmsContent] = useState<CMSContent>(getCMSContent());
@@ -97,224 +84,175 @@ export const Hero: React.FC<HeroProps> = ({ onOpenEstimator, onOpenContact }) =>
   }, []);
 
   const currentPkg = HERO_PACKAGES[selectedPackage];
-  const IconComponent = currentPkg.icon;
 
   return (
-    <section id="top" className="relative pt-8 pb-16 lg:pt-14 lg:pb-24 overflow-hidden border-b border-[#3A3E45] bg-brushed-metal">
-      {/* Subtle geometric corner accents and circuit-grid line detailing */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-circuit-grid opacity-45" />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 w-72 h-72 bg-[#23262B]/65 [clip-path:polygon(0_0,100%_0,0_100%)] border-r border-b border-[#3A3E45]/40"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 right-0 w-80 h-80 bg-[#23262B]/60 [clip-path:polygon(100%_0,100%_100%,0_100%)]"
-      />
+    <section id="top" className="relative overflow-hidden border-b border-[#D6E6F2] bg-glacial-hero pt-10 pb-14 lg:pt-16 lg:pb-20">
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-glacial-grid opacity-60" />
 
-      {/* Dynamic Announcement Banner managed via CMS */}
+      {/* Optional Announcement Strip managed inside the Admin CMS */}
       {cmsContent.announcementActive && cmsContent.announcementText && (
-        <motion.div
-          initial={{ opacity: 0, y: -10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: EASE_OUT_EXPO }}
-          className="relative z-10 mb-8 -mt-4 bg-[#23262B]/95 border-y border-[#3A3E45] px-4 py-2.5 text-center text-xs font-semibold text-[#F5F6F7] flex items-center justify-center gap-2"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-[#C8CCD1] shrink-0" />
-          <span>{cmsContent.announcementText}</span>
-        </motion.div>
+        <div className="relative z-10 mb-8 -mt-6 border-y border-[#D6E6F2] bg-[#EAF4FB]/90 px-4 py-2 text-center text-xs font-medium text-[#075985]">
+          {cmsContent.announcementText}
+        </div>
       )}
 
       <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-          {/* Left Column: Value Proposition & Primary Actions */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-stretch">
+          {/* Left Column: Crisp Editorial Proposition */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, ease: EASE_OUT_EXPO }}
-            className="lg:col-span-7 space-y-6"
+            transition={{ duration: 0.55, ease: EASE_OUT }}
+            className="lg:col-span-7 flex flex-col justify-center space-y-6"
           >
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C8CCD1]">
-              <span>Web Development Studio</span>
-              <span aria-hidden="true" className="text-[#3A3E45]">·</span>
-              <span>Fixed Pricing</span>
-              <span aria-hidden="true" className="text-[#3A3E45]">·</span>
-              <span>Fast 2–4 Wk Launch</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-[#0369A1]">
+              <span>Addis Ababa &amp; Worldwide</span>
+              <span aria-hidden="true" className="text-[#94B8D4]">·</span>
+              <span>Fixed-Price Builds</span>
+              <span aria-hidden="true" className="text-[#94B8D4]">·</span>
+              <span>Direct Engineer Access</span>
             </div>
 
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-metallic-silver leading-[1.12] [text-wrap:balance]">
-              {cmsContent.heroHeadline || 'We build fast, modern websites for growing businesses.'}
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.5rem] font-bold tracking-tight text-[#0B1C2E] leading-[1.08] [text-wrap:balance]">
+              {cmsContent.heroHeadline || 'Fast, crisp websites built to win clients.'}
             </h1>
 
-            <p className="text-base sm:text-lg text-[#C8CCD1] leading-relaxed max-w-xl">
+            <p className="max-w-xl text-base sm:text-lg leading-relaxed text-[#3C556B]">
               {cmsContent.heroSubtitle ||
-                'NexGrid is a modern web studio. We design and develop custom business websites, online stores, and web apps with guaranteed fixed quotes, zero tech jargon, and 100% full code ownership.'}
+                'NexGrid Digital designs and engineers custom business websites, online stores, and web apps with fixed quotes, plain language, and 100% full code ownership.'}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="flex flex-wrap items-center gap-4 pt-2">
               <button
                 type="button"
                 onClick={onOpenEstimator}
-                className="inline-flex items-center gap-2 px-6 py-3.5 text-sm font-bold text-[#141619] bg-[#FFFFFF] hover:bg-[#F5F6F7] active:scale-95 rounded-lg shadow-sm transition-all cursor-pointer border border-[#FFFFFF] whitespace-nowrap shrink-0"
+                className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#0369A1] px-6 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-sm shadow-sky-900/15 transition-all hover:bg-[#075985] active:scale-[0.98] whitespace-nowrap shrink-0"
               >
-                <span>{cmsContent.ctaButtonText || 'Calculate Your Project Price'}</span>
+                <span>{cmsContent.ctaButtonText || 'Calculate Project Price'}</span>
                 <ArrowRight className="h-4 w-4" />
               </button>
 
               <button
                 type="button"
                 onClick={onOpenContact}
-                className="inline-flex items-center gap-2 px-5 py-3.5 text-sm font-semibold text-[#F5F6F7] bg-[#23262B] border border-[#3A3E45] hover:border-[#C8CCD1] hover:bg-[#2A2E34] rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex cursor-pointer items-center gap-1.5 px-3 py-3 text-sm font-semibold text-[#0369A1] hover:text-[#075985] underline underline-offset-4 decoration-[#94B8D4] hover:decoration-[#0369A1] transition-colors whitespace-nowrap shrink-0"
               >
-                <span>Get a Free Quote</span>
+                <span>Request a Free Quote</span>
               </button>
             </div>
-
-            <div className="pt-4 border-t border-[#3A3E45] flex flex-wrap items-center gap-y-2 gap-x-4 text-xs font-medium text-[#C8CCD1]">
-              <span className="flex items-center gap-1.5 text-[#F5F6F7]">
-                <Clock className="h-3.5 w-3.5 text-[#C8CCD1]" />
-                2–4 week average delivery
-              </span>
-              <span aria-hidden="true" className="text-[#3A3E45]">·</span>
-              <span className="flex items-center gap-1.5 text-[#F5F6F7]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#C8CCD1]" />
-                Guaranteed fixed quote
-              </span>
-              <span aria-hidden="true" className="text-[#3A3E45]">·</span>
-              <span className="flex items-center gap-1.5 text-[#F5F6F7]">
-                <Zap className="h-3.5 w-3.5 text-[#C8CCD1]" />
-                100% code &amp; domain ownership
-              </span>
-            </div>
           </motion.div>
 
-          {/* Right Column: Interactive Package Scope Preview Card */}
+          {/* Right Column: Phoenix Brand Visual + Clean Flat Package Switcher */}
           <motion.div
-            initial={{ opacity: 0, y: 24, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.65, delay: 0.12, ease: EASE_OUT_EXPO }}
-            className="lg:col-span-5"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.1, ease: EASE_OUT }}
+            className="lg:col-span-5 flex flex-col justify-between rounded-2xl border border-[#D6E6F2] bg-[#FFFFFF] p-6 sm:p-7 shadow-xl shadow-sky-900/6"
           >
-            <div className="rounded-2xl border border-[#3A3E45] bg-[#23262B] p-5 sm:p-6 shadow-2xl shadow-black/40">
-              <div className="flex items-center justify-between pb-3.5 border-b border-[#3A3E45] gap-2">
-                <span className="text-xs font-semibold text-[#F5F6F7]">
-                  Open for New Projects
-                </span>
-                <span className="text-[11px] font-mono-code font-medium text-[#C8CCD1]">
-                  Fixed Pricing
-                </span>
+            {/* Subtle Phoenix Header Lockup */}
+            <div className="flex items-center justify-between gap-4 pb-5 border-b border-[#EAF4FB]">
+              <div className="space-y-0.5">
+                <div className="text-xs font-medium text-[#5A7388]">Select build type</div>
+                <div className="font-display text-lg font-bold text-[#0B1C2E]">Package Overview</div>
               </div>
-
-              <div className="pt-4 space-y-4">
-                <div>
-                  <div className="text-[11px] font-semibold text-[#C8CCD1] uppercase tracking-wider mb-2">
-                    What are you looking to build?
-                  </div>
-                  <div className="grid grid-cols-3 gap-1 bg-[#141619] p-1 rounded-lg border border-[#3A3E45] text-xs">
-                    {(
-                      [
-                        { id: 'marketing', label: 'Website' },
-                        { id: 'ecommerce', label: 'Online Store' },
-                        { id: 'webapp', label: 'Web Portal' },
-                      ] as const
-                    ).map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setSelectedPackage(tab.id)}
-                        className={`py-1.5 px-2 rounded-md font-medium text-center transition-all cursor-pointer whitespace-nowrap ${
-                          selectedPackage === tab.id
-                            ? 'bg-[#FFFFFF] text-[#141619] font-semibold shadow-xs'
-                            : 'text-[#C8CCD1] hover:text-[#FFFFFF]'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Animated Package Details Panel */}
-                <AnimatePresence mode="wait">
-                  <motion.div
-                    key={selectedPackage}
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.22, ease: EASE_OUT_EXPO }}
-                    className="rounded-xl bg-[#141619] border border-[#3A3E45] p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="h-8 w-8 rounded-lg bg-[#23262B] text-[#F5F6F7] flex items-center justify-center shrink-0 border border-[#3A3E45]">
-                          <IconComponent className="h-4 w-4" />
-                        </div>
-                        <div>
-                          <div className="text-sm font-bold text-[#F5F6F7]">
-                            {currentPkg.name}
-                          </div>
-                          <div className="text-xs text-[#C8CCD1]">
-                            {currentPkg.idealFor}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 pt-1 border-t border-[#3A3E45]">
-                      <div className="p-2.5 rounded-lg bg-[#23262B] border border-[#3A3E45]">
-                        <div className="text-[10px] text-[#C8CCD1]">Starting Price</div>
-                        <div className="text-sm font-bold text-[#FFFFFF] font-mono-code tabular-nums mt-0.5">
-                          {currentPkg.priceFrom}
-                        </div>
-                      </div>
-                      <div className="p-2.5 rounded-lg bg-[#23262B] border border-[#3A3E45]">
-                        <div className="text-[10px] text-[#C8CCD1]">Typical Delivery</div>
-                        <div className="text-sm font-bold text-[#F5F6F7] font-mono-code tabular-nums mt-0.5">
-                          {currentPkg.timeline}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-1.5 pt-1">
-                      <div className="text-xs font-semibold text-[#F5F6F7]">
-                        Included in every build:
-                      </div>
-                      <ul className="space-y-1 text-xs text-[#C8CCD1]">
-                        {currentPkg.highlights.map((item, idx) => (
-                          <li key={idx} className="flex items-start gap-2">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-[#C8CCD1] shrink-0 mt-0.5" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  </motion.div>
-                </AnimatePresence>
-
-                <div className="p-3 rounded-lg bg-[#141619]/70 border border-[#3A3E45] text-[11px] text-[#C8CCD1] space-y-1">
-                  <div className="font-semibold text-[#F5F6F7] flex items-center gap-1.5">
-                    <ShieldCheck className="h-3.5 w-3.5 text-[#FFFFFF]" />
-                    <span>NexGrid Startup Promise</span>
-                  </div>
-                  <p>
-                    Fixed price quote before start · Free 30-day post-launch warranty · 100% full code and account transfer on completion.
-                  </p>
-                </div>
-
-                <div className="pt-1">
-                  <button
-                    type="button"
-                    onClick={onOpenEstimator}
-                    className="w-full py-2.5 px-4 text-xs font-semibold text-[#F5F6F7] bg-[#141619] border border-[#3A3E45] hover:border-[#FFFFFF] hover:text-[#FFFFFF] rounded-lg transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <span>Customize &amp; Calculate Exact Estimate</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
+              <img
+                src={BRAND_LOGO_PATH}
+                alt="NexGrid Digital crystalline blue phoenix emblem"
+                className="logo-blend h-14 w-14 shrink-0 object-contain"
+              />
             </div>
+
+            {/* Interactive Segmented Control */}
+            <div className="mt-5 grid grid-cols-3 gap-1 rounded-lg bg-[#F4F9FD] p-1">
+              {(
+                [
+                  { id: 'marketing', label: 'Website' },
+                  { id: 'ecommerce', label: 'Store' },
+                  { id: 'webapp', label: 'Portal' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setSelectedPackage(tab.id)}
+                  className={`cursor-pointer rounded-md py-2 px-2 text-xs font-semibold transition-all whitespace-nowrap ${
+                    selectedPackage === tab.id
+                      ? 'bg-[#FFFFFF] text-[#0369A1] shadow-xs'
+                      : 'text-[#5A7388] hover:text-[#0B1C2E]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Selected Package Details (flat, separated by hairlines—no nested boxes) */}
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={selectedPackage}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.18, ease: EASE_OUT }}
+                className="mt-5 flex-1 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="font-display text-xl font-bold text-[#0B1C2E]">{currentPkg.name}</h2>
+                    <span className="font-mono-code text-xs font-medium text-[#5A7388] whitespace-nowrap">
+                      {currentPkg.timeline}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-[#5A7388]">{currentPkg.idealFor}</p>
+
+                  <div className="mt-4 flex items-baseline gap-2 pb-4 border-b border-[#EAF4FB]">
+                    <span className="font-mono-code text-2xl font-semibold text-[#0369A1] tabular-nums">
+                      {currentPkg.priceFrom}
+                    </span>
+                    <span className="font-mono-code text-xs text-[#5A7388] tabular-nums">
+                      ({currentPkg.usdHint})
+                    </span>
+                  </div>
+
+                  <ul className="mt-4 space-y-2.5 text-xs text-[#3C556B]">
+                    {currentPkg.highlights.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0284C7]" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={onOpenEstimator}
+                  className="mt-6 inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[#CBE0F0] bg-[#F4F9FD] px-4 py-2.5 text-xs font-semibold text-[#075985] hover:border-[#0284C7] hover:bg-[#EAF4FB]"
+                >
+                  <span>Customize Exact Estimate</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </motion.div>
+            </AnimatePresence>
           </motion.div>
         </div>
+
+        {/* Full-Width 4-Column Studio Proof Strip below Hero Split */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.55, delay: 0.2, ease: EASE_OUT }}
+          className="mt-12 grid grid-cols-2 lg:grid-cols-4 gap-6 border-t border-[#D6E6F2] pt-8"
+        >
+          {studioProofStats.map((stat) => (
+            <div key={stat.label} className="space-y-0.5">
+              <div className="font-display text-2xl sm:text-3xl font-bold text-[#0B1C2E] tabular-nums">
+                {stat.value}
+              </div>
+              <div className="text-xs font-medium text-[#5A7388]">{stat.label}</div>
+            </div>
+          ))}
+        </motion.div>
       </div>
     </section>
   );

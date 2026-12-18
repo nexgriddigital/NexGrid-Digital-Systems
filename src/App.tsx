@@ -5,7 +5,6 @@ import { SERVICE_TO_PROJECT_CATEGORY } from './data/agencyData';
 import { getAdminSession, AdminUser } from './services/authService';
 import { LoadingScreen } from './components/LoadingScreen';
 import { ScrollProgressBar } from './components/ScrollProgressBar';
-import { SectionNavDots } from './components/SectionNavDots';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { CapabilitiesBento } from './components/CapabilitiesBento';
@@ -35,7 +34,7 @@ const DEFAULT_CONSULTATION_ESTIMATE: ConsultationEstimate = {
   ],
 };
 
-/** Root application shell coordinating section navigation, loading intro, estimator state, and studio modals. */
+/** Root application shell coordinating navigation, loading intro, estimator state, and studio modals. */
 export default function App() {
   const [isLoadingScreenVisible, setIsLoadingScreenVisible] = useState(true);
   const [selectedEstimatorCategory, setSelectedEstimatorCategory] = useState<ProjectCategory>('marketing');
@@ -49,11 +48,11 @@ export default function App() {
     DEFAULT_CONSULTATION_ESTIMATE
   );
 
-  // Enforce the brushed-metal dark surface palette on the document root
+  // Enforce the crisp pure-white & glacial sky-blue surface palette on the document root
   useEffect(() => {
-    document.documentElement.classList.add('dark');
+    document.documentElement.classList.remove('dark');
     document.body.className =
-      'bg-[#141619] text-[#F5F6F7] antialiased selection:bg-[#FFFFFF] selection:text-[#141619]';
+      'bg-[#FFFFFF] text-[#0B1C2E] antialiased selection:bg-[#E0F2FE] selection:text-[#075985]';
   }, []);
 
   // Hidden owner shortcut: Alt + Shift + T or #admin-telegram opens Telegram Bot settings
@@ -148,9 +147,8 @@ export default function App() {
         {isLoadingScreenVisible && <LoadingScreen onComplete={handleLoadingComplete} />}
       </AnimatePresence>
 
-      <div className="min-h-screen bg-[#141619] text-[#F5F6F7]">
+      <div className="min-h-screen bg-[#FFFFFF] text-[#0B1C2E]">
         <ScrollProgressBar />
-        <SectionNavDots />
 
         <Navbar onOpenContact={() => scrollToSection('contact')} />
 

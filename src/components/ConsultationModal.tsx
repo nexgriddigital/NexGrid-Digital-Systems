@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { X, Send, CheckCircle2, ShieldCheck, Download, ExternalLink, Sparkles, MessageCircle } from 'lucide-react';
+import { X, Send, CheckCircle2, ShieldCheck, Download, ExternalLink, MessageCircle } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { sendTelegramNotification, ConsultationSubmission, formatConsultationPlainText } from '../services/telegramService';
+import {
+  sendTelegramNotification,
+  ConsultationSubmission,
+  formatConsultationPlainText,
+} from '../services/telegramService';
+import { saveClientLead } from '../services/cmsService';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { ConsultationEstimate } from '../types';
 import { Toast } from './Toast';
 
@@ -14,7 +20,7 @@ interface ConsultationModalProps {
   estimate: ConsultationEstimate;
 }
 
-/** Modal dialog for booking a consultation with an attached estimator summary and Telegram Bot delivery. */
+/** Modal dialog for booking a consultation with an attached estimator summary, CMS lead logging, and Telegram delivery. */
 export const ConsultationModal: React.FC<ConsultationModalProps> = ({
   isOpen,
   onClose,
@@ -31,8 +37,14 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
-  const [submissionResult, setSubmissionResult] = useState<{ success: boolean; directUrl?: string; error?: string } | null>(null);
+  const [submissionResult, setSubmissionResult] = useState<{
+    success: boolean;
+    directUrl?: string;
+    error?: string;
+  } | null>(null);
   const [showToast, setShowToast] = useState(false);
+
+  useEscapeKey(isOpen, onClose);
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -54,14 +66,33 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
     if (!validate()) return;
 
     setIsSubmitting(true);
+    const trimmedName = formData.name.trim();
+    const trimmedEmail = formData.email.trim();
+    const trimmedPhone = formData.phone.trim();
+    const trimmedCompany = formData.company.trim();
+    const trimmedNotes = formData.notes.trim();
+
     const submission: ConsultationSubmission = {
-      name: formData.name.trim(),
-      email: formData.email.trim(),
-      phone: formData.phone.trim(),
-      company: formData.company.trim(),
-      notes: formData.notes.trim(),
+      name: trimmedName,
+      email: trimmedEmail,
+      phone: trimmedPhone,
+      company: trimmedCompany,
+      notes: trimmedNotes,
       estimate,
     };
+
+    const addonsNote =
+      estimate.addonsList.length > 0 ? ` Add-ons: ${estimate.addonsList.join(', ')}.` : '';
+    saveClientLead({
+      name: trimmedName,
+      email: trimmedEmail,
+      phone: trimmedPhone,
+      company: trimmedCompany || undefined,
+      projectType: estimate.projectType,
+      estimatedBudget: estimate.estimatedPrice,
+      targetTimeline: estimate.estimatedWeeks,
+      notes: `${trimmedNotes || 'Requested consultation from estimator.'} (Scope: ${estimate.scopeLevel}.${addonsNote})`,
+    });
 
     const res = await sendTelegramNotification(submission);
     setIsSubmitting(false);
@@ -89,317 +120,325 @@ export const ConsultationModal: React.FC<ConsultationModalProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const handleDone = () => {
+    setIsSuccess(false);
+    onClose();
+  };
+
   return (
     <>
       <AnimatePresence>
         {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-xs"
-        >
           <motion.div
-            role="dialog"
-            aria-modal="true"
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 12 }}
-            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="relative w-full max-w-2xl rounded-2xl bg-[#23262B] border border-[#3A3E45] shadow-2xl p-5 sm:p-7 overflow-y-auto max-h-[92vh] text-[#F5F6F7]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#0B1C2E]/45 backdrop-blur-xs"
           >
-        
-        {/* Close Button */}
-        <button
-          onClick={onClose}
-          aria-label="Close modal"
-          className="absolute top-4 right-4 h-8 w-8 rounded-lg flex items-center justify-center text-[#C8CCD1] hover:text-[#FFFFFF] hover:bg-[#3A3E45]/60 transition-colors cursor-pointer"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
-        {isSuccess ? (
-          /* Success Screen */
-          <div className="py-6 text-center space-y-5">
-            <div className="mx-auto h-14 w-14 rounded-full bg-[#141619] border border-[#3A3E45] text-emerald-400 flex items-center justify-center">
-              <CheckCircle2 className="h-7 w-7" />
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="font-display text-2xl font-bold text-[#FFFFFF]">
-                Consultation Request &amp; Quote Sent!
-              </h3>
-              <p className="text-sm text-[#C8CCD1] max-w-md mx-auto">
-                Your consultation request along with your attached quote summary has been generated for delivery to our Telegram Bot.
-              </p>
-            </div>
-
-            {/* Notification Delivery Details */}
-            <div className="p-4 rounded-xl bg-[#141619] border border-[#3A3E45] text-left max-w-md mx-auto space-y-2 text-xs">
-              <div className="font-semibold text-[#F5F6F7] flex items-center justify-between">
-                <span>Delivery Status</span>
-                {submissionResult?.success ? (
-                  <span className="text-emerald-400 font-medium">
-                    Delivered to Telegram Bot
-                  </span>
-                ) : (
-                  <span className="text-[#C8CCD1] font-medium">
-                    Ready for Telegram Direct
-                  </span>
-                )}
-              </div>
-              <div className="text-[#C8CCD1]">
-                • <strong className="text-[#F5F6F7]">Client:</strong> {formData.name} ({formData.phone})<br />
-                • <strong className="text-[#F5F6F7]">Attached Quote:</strong> {estimate.projectType} · {estimate.estimatedPrice} · {estimate.estimatedWeeks}
-              </div>
-              {submissionResult?.error === 'NO_TOKEN_CONFIGURED' && (
-                <div className="pt-2 border-t border-[#3A3E45] text-[11px] text-[#9BA1A8]">
-                  Tip: Connect your own Telegram Bot Token anytime via the settings icon to automatically send messages directly to your private chat.
-                </div>
-              )}
-            </div>
-
-            {/* Action Buttons */}
-            <div className="pt-2 flex flex-wrap justify-center items-center gap-3">
-              {submissionResult?.directUrl && (
-                <a
-                  href={submissionResult.directUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-bold text-[#141619] bg-[#FFFFFF] hover:bg-[#F5F6F7] rounded-lg transition-colors shadow-xs"
-                >
-                  <MessageCircle className="h-4 w-4" />
-                  <span>Open in Telegram Chat</span>
-                  <ExternalLink className="h-3 w-3" />
-                </a>
-              )}
-
-              <button
-                type="button"
-                onClick={handleDownloadCopy}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#F5F6F7] bg-[#141619] border border-[#3A3E45] hover:border-[#C8CCD1] rounded-lg transition-colors cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5" />
-                <span>Download Quote Copy (.txt)</span>
-              </button>
-
+            <motion.div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="consultation-modal-title"
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full max-w-2xl rounded-2xl bg-[#FFFFFF] border border-[#D6E6F2] shadow-2xl p-6 sm:p-8 overflow-y-auto max-h-[92vh] text-[#0B1C2E]"
+            >
+              {/* Close Button */}
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 text-xs font-semibold text-[#C8CCD1] hover:text-[#FFFFFF] border border-[#3A3E45] hover:border-[#C8CCD1] rounded-lg cursor-pointer"
+                aria-label="Close consultation modal"
+                className="absolute top-4 right-4 h-8 w-8 rounded-lg flex items-center justify-center text-[#5A7388] hover:text-[#0B1C2E] hover:bg-[#EAF4FB] transition-colors cursor-pointer"
               >
-                Done
+                <X className="h-4 w-4" />
               </button>
-            </div>
-          </div>
-        ) : (
-          /* Intake Form with Attached Summary */
-          <div className="space-y-5">
-            {/* Header */}
-            <div>
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#C8CCD1] mb-1">
-                <span>Free Project Consultation</span>
-                <span>·</span>
-                <span>Direct Telegram Bot Delivery</span>
-              </div>
-              <h2 className="font-display text-2xl font-bold text-[#FFFFFF]">
-                Book Consultation with Your Attached Quote
-              </h2>
-              <p className="text-xs sm:text-sm text-[#C8CCD1] mt-1">
-                Please fill out your contact info below. Both your consultation details and your customized quote summary will be delivered straight to our team via Telegram Bot.
-              </p>
-            </div>
 
-            {/* Attached Estimate Summary Box */}
-            <div className="rounded-xl border border-[#3A3E45] bg-[#141619] p-4 sm:p-5 space-y-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold uppercase tracking-wider text-[#F5F6F7] flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-[#C8CCD1]" />
-                  <span>Attached Estimate Summary</span>
-                </span>
-                <span className="text-[11px] font-mono-code font-semibold text-[#C8CCD1]">
-                  Fixed Price Guarantee
-                </span>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#3A3E45]">
-                <div>
-                  <div className="font-display font-extrabold text-base text-[#FFFFFF]">
-                    {estimate.projectType}
+              {isSuccess ? (
+                <div className="py-6 text-center space-y-5">
+                  <div className="mx-auto h-14 w-14 rounded-full bg-[#EAF4FB] border border-[#CBE0F0] text-[#0369A1] flex items-center justify-center">
+                    <CheckCircle2 className="h-7 w-7" />
                   </div>
-                  <div className="text-xs text-[#C8CCD1]">
-                    Scope: <strong className="text-[#F5F6F7]">{estimate.scopeLevel}</strong>
+
+                  <div className="space-y-2">
+                    <h3
+                      id="consultation-modal-title"
+                      className="font-display text-2xl font-bold text-[#0B1C2E]"
+                    >
+                      Consultation Request Received
+                    </h3>
+                    <p className="text-sm text-[#3C556B] max-w-md mx-auto">
+                      Your details and attached quote summary have been saved for our team and prepared for Telegram delivery.
+                    </p>
+                  </div>
+
+                  <div className="p-4 rounded-xl bg-[#F4F9FD] border border-[#D6E6F2] text-left max-w-md mx-auto space-y-2 text-xs">
+                    <div className="font-semibold text-[#0B1C2E] flex items-center justify-between gap-2">
+                      <span>Delivery Status</span>
+                      {submissionResult?.success ? (
+                        <span className="text-emerald-700 font-semibold">Delivered via Telegram</span>
+                      ) : (
+                        <span className="text-[#0369A1] font-semibold">Saved &amp; ready for Telegram</span>
+                      )}
+                    </div>
+                    <div className="text-[#3C556B] leading-relaxed">
+                      <strong className="text-[#0B1C2E]">Client:</strong> {formData.name} ({formData.phone})
+                      <br />
+                      <strong className="text-[#0B1C2E]">Attached Quote:</strong> {estimate.projectType} ·{' '}
+                      <span className="tabular-nums">{estimate.estimatedPrice}</span> · {estimate.estimatedWeeks}
+                    </div>
+                    {submissionResult?.error === 'NO_TOKEN_CONFIGURED' && (
+                      <div className="pt-2 border-t border-[#D6E6F2] text-[11px] text-[#5A7388]">
+                        Your request is saved inside the Admin CMS leads inbox. You can also launch Telegram below for instant chat.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-2 flex flex-wrap justify-center items-center gap-3">
+                    {submissionResult?.directUrl && (
+                      <a
+                        href={submissionResult.directUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#0369A1] hover:bg-[#075985] rounded-lg transition-colors whitespace-nowrap"
+                      >
+                        <MessageCircle className="h-4 w-4" />
+                        <span>Open in Telegram Chat</span>
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleDownloadCopy}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#0B1C2E] bg-[#F4F9FD] border border-[#CBE0F0] hover:border-[#0369A1] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      <span>Download Quote (.txt)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleDone}
+                      className="px-4 py-2.5 text-xs font-semibold text-[#3C556B] hover:text-[#0B1C2E] border border-[#D6E6F2] hover:border-[#0369A1] rounded-lg cursor-pointer transition-colors"
+                    >
+                      Done
+                    </button>
                   </div>
                 </div>
+              ) : (
+                <div className="space-y-5">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-[#0369A1] mb-1">
+                      Free Project Consultation
+                    </div>
+                    <h2
+                      id="consultation-modal-title"
+                      className="font-display text-2xl font-bold text-[#0B1C2E]"
+                    >
+                      Book Consultation with Your Attached Quote
+                    </h2>
+                    <p className="text-xs sm:text-sm text-[#3C556B] mt-1">
+                      Share your contact information below. Both your inquiry and your customized estimator summary go straight to our team.
+                    </p>
+                  </div>
 
-                <div className="flex items-center gap-4 shrink-0">
-                  <div className="text-left sm:text-right">
-                    <div className="text-[10px] uppercase font-semibold text-[#9BA1A8]">Estimated Total</div>
-                    <div className="text-xl font-extrabold text-[#FFFFFF] font-mono-code tabular-nums">
-                      {estimate.estimatedPrice}
+                  {/* Attached Estimate Summary */}
+                  <div className="rounded-xl border border-[#D6E6F2] bg-[#F4F9FD] p-4 sm:p-5 space-y-3">
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold uppercase tracking-wider text-[#0B1C2E]">
+                        Attached Estimate Summary
+                      </span>
+                      <span className="text-[11px] font-mono-code font-medium text-[#0369A1]">
+                        Fixed Price Guarantee
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-[#D6E6F2]">
+                      <div>
+                        <div className="font-display font-bold text-base text-[#0B1C2E]">
+                          {estimate.projectType}
+                        </div>
+                        <div className="text-xs text-[#3C556B]">
+                          Scope: <strong className="text-[#0B1C2E]">{estimate.scopeLevel}</strong>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 shrink-0">
+                        <div className="text-left sm:text-right">
+                          <div className="text-[10px] uppercase tracking-wider font-semibold text-[#5A7388]">
+                            Estimated Total
+                          </div>
+                          <div className="text-xl font-bold text-[#0B1C2E] font-mono-code tabular-nums">
+                            {estimate.estimatedPrice}
+                          </div>
+                        </div>
+                        <div className="text-left sm:text-right border-l border-[#CBE0F0] pl-4">
+                          <div className="text-[10px] uppercase tracking-wider font-semibold text-[#5A7388]">
+                            Timeline
+                          </div>
+                          <div className="text-base font-bold text-[#0369A1] font-mono-code tabular-nums">
+                            {estimate.estimatedWeeks}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {estimate.addonsList.length > 0 && (
+                      <div className="pt-2.5 border-t border-[#D6E6F2]">
+                        <div className="text-[11px] font-semibold text-[#0B1C2E] mb-1">
+                          Selected Features &amp; Add-ons:
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#3C556B]">
+                          {estimate.addonsList.map((addon, idx) => (
+                            <span key={idx}>✓ {addon}</span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="text-[11px] text-[#5A7388] flex items-center gap-1.5 pt-1">
+                      <ShieldCheck className="h-3.5 w-3.5 text-[#0369A1] shrink-0" />
+                      <span>Includes 100% code ownership, speed optimization, and 30-day warranty.</span>
                     </div>
                   </div>
-                  <div className="text-left sm:text-right border-l border-[#3A3E45] pl-3">
-                    <div className="text-[10px] uppercase font-semibold text-[#9BA1A8]">Timeline</div>
-                    <div className="text-base font-bold text-[#C8CCD1] font-mono-code tabular-nums">
-                      {estimate.estimatedWeeks}
-                    </div>
-                  </div>
-                </div>
-              </div>
 
-              {/* Selected Add-ons */}
-              {estimate.addonsList.length > 0 && (
-                <div className="pt-2 border-t border-[#3A3E45]">
-                  <div className="text-[11px] font-semibold text-[#F5F6F7] mb-1">
-                    Selected Features &amp; Add-ons:
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#C8CCD1]">
-                    {estimate.addonsList.map((addon, idx) => (
-                      <span key={idx}>✓ {addon}</span>
-                    ))}
-                  </div>
+                  {/* Form */}
+                  <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label htmlFor="consult-name" className="block text-xs font-semibold text-[#0B1C2E] mb-1">
+                          Your Name *
+                        </label>
+                        <input
+                          id="consult-name"
+                          type="text"
+                          placeholder="e.g. Alex Morgan"
+                          value={formData.name}
+                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          className={`w-full px-3 py-2 text-xs rounded-lg border bg-[#FFFFFF] text-[#0B1C2E] placeholder:text-[#5A7388] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/40 focus:border-[#0369A1] ${
+                            errors.name ? 'border-rose-500' : 'border-[#CBE0F0]'
+                          }`}
+                        />
+                        {errors.name && <div className="text-[11px] text-rose-600 mt-1">{errors.name}</div>}
+                      </div>
+
+                      <div>
+                        <label htmlFor="consult-email" className="block text-xs font-semibold text-[#0B1C2E] mb-1">
+                          Email Address *
+                        </label>
+                        <input
+                          id="consult-email"
+                          type="email"
+                          placeholder="alex@yourcompany.com"
+                          value={formData.email}
+                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                          className={`w-full px-3 py-2 text-xs rounded-lg border bg-[#FFFFFF] text-[#0B1C2E] placeholder:text-[#5A7388] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/40 focus:border-[#0369A1] ${
+                            errors.email ? 'border-rose-500' : 'border-[#CBE0F0]'
+                          }`}
+                        />
+                        {errors.email && <div className="text-[11px] text-rose-600 mt-1">{errors.email}</div>}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label htmlFor="consult-phone" className="block text-xs font-semibold text-[#0B1C2E] mb-1">
+                          Phone / Telegram Handle *
+                        </label>
+                        <input
+                          id="consult-phone"
+                          type="text"
+                          placeholder="e.g. +251 906697634 or @username"
+                          value={formData.phone}
+                          onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                          className={`w-full px-3 py-2 text-xs rounded-lg border bg-[#FFFFFF] text-[#0B1C2E] placeholder:text-[#5A7388] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/40 focus:border-[#0369A1] ${
+                            errors.phone ? 'border-rose-500' : 'border-[#CBE0F0]'
+                          }`}
+                        />
+                        {errors.phone && <div className="text-[11px] text-rose-600 mt-1">{errors.phone}</div>}
+                      </div>
+
+                      <div>
+                        <label htmlFor="consult-company" className="block text-xs font-semibold text-[#0B1C2E] mb-1">
+                          Business / Company Name
+                        </label>
+                        <input
+                          id="consult-company"
+                          type="text"
+                          placeholder="e.g. Acme Studio or Website Link"
+                          value={formData.company}
+                          onChange={(e) => setFormData({ ...formData, company: e.target.value })}
+                          className="w-full px-3 py-2 text-xs rounded-lg border border-[#CBE0F0] bg-[#FFFFFF] text-[#0B1C2E] placeholder:text-[#5A7388] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/40 focus:border-[#0369A1]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="consult-notes" className="block text-xs font-semibold text-[#0B1C2E] mb-1">
+                        Additional Project Notes or Goals
+                      </label>
+                      <textarea
+                        id="consult-notes"
+                        rows={2}
+                        placeholder="Share specific goals, target launch dates, or features you want to discuss..."
+                        value={formData.notes}
+                        onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+                        className="w-full px-3 py-2 text-xs rounded-lg border border-[#CBE0F0] bg-[#FFFFFF] text-[#0B1C2E] placeholder:text-[#5A7388] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/40 focus:border-[#0369A1]"
+                      />
+                    </div>
+
+                    <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
+                      <div className="text-[11px] text-[#5A7388] flex items-center gap-1.5 order-2 sm:order-1">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#0369A1]" />
+                        <span>Direct dispatch to our engineers</span>
+                      </div>
+
+                      <div className="flex items-center gap-2.5 w-full sm:w-auto order-1 sm:order-2">
+                        <button
+                          type="button"
+                          onClick={onClose}
+                          className="px-3.5 py-2.5 text-xs font-medium text-[#3C556B] hover:text-[#0B1C2E] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isSubmitting}
+                          className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold text-white bg-[#0369A1] hover:bg-[#075985] active:scale-[0.98] disabled:opacity-50 rounded-lg transition-all cursor-pointer whitespace-nowrap"
+                        >
+                          {isSubmitting ? (
+                            <span>Sending Request...</span>
+                          ) : (
+                            <>
+                              <Send className="h-3.5 w-3.5" />
+                              <span>Send Consultation &amp; Quote</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="text-center text-[11px] text-[#5A7388] pt-1">
+                      Guaranteed response within 4 business hours · Zero sales pressure
+                    </div>
+                  </form>
                 </div>
               )}
-
-              {/* Inclusions Guarantee */}
-              <div className="text-[11px] text-[#9BA1A8] flex items-center gap-1.5 pt-1">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#FFFFFF] shrink-0" />
-                <span>Includes 100% full code ownership, sub-second speed optimization, and 30-day post-launch warranty.</span>
-              </div>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-[#F5F6F7] mb-1">
-                    Your Name *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Alex Morgan"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className={`w-full px-3 py-2 text-xs rounded-lg border bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50 ${
-                      errors.name ? 'border-rose-400' : 'border-[#3A3E45]'
-                    }`}
-                  />
-                  {errors.name && <div className="text-[10px] text-rose-400 mt-1">{errors.name}</div>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#F5F6F7] mb-1">
-                    Email Address *
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="alex@yourcompany.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className={`w-full px-3 py-2 text-xs rounded-lg border bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50 ${
-                      errors.email ? 'border-rose-400' : 'border-[#3A3E45]'
-                    }`}
-                  />
-                  {errors.email && <div className="text-[10px] text-rose-400 mt-1">{errors.email}</div>}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                <div>
-                  <label className="block text-xs font-semibold text-[#F5F6F7] mb-1">
-                    Phone / Telegram Handle *
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. +251 906697634 or @username"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className={`w-full px-3 py-2 text-xs rounded-lg border bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50 ${
-                      errors.phone ? 'border-rose-400' : 'border-[#3A3E45]'
-                    }`}
-                  />
-                  {errors.phone && <div className="text-[10px] text-rose-400 mt-1">{errors.phone}</div>}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#F5F6F7] mb-1">
-                    Business / Company Name
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Acme Studio or Website Link"
-                    value={formData.company}
-                    onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-[#3A3E45] bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#F5F6F7] mb-1">
-                  Additional Project Notes or Goals
-                </label>
-                <textarea
-                  rows={2}
-                  placeholder="Share any specific goals, target launch dates, or features you want to discuss during the consultation..."
-                  value={formData.notes}
-                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-[#3A3E45] bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50"
-                />
-              </div>
-
-              {/* Submit Buttons */}
-              <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div className="text-[11px] text-[#9BA1A8] flex items-center gap-1.5 order-2 sm:order-1">
-                  <ShieldCheck className="h-3.5 w-3.5 text-[#FFFFFF]" />
-                  <span>Direct, confidential dispatch to our engineers</span>
-                </div>
-
-                <div className="flex items-center gap-2.5 w-full sm:w-auto order-1 sm:order-2">
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-3.5 py-2.5 text-xs font-medium text-[#C8CCD1] hover:text-[#FFFFFF] cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold text-[#141619] bg-[#FFFFFF] hover:bg-[#F5F6F7] active:scale-95 disabled:opacity-50 rounded-lg shadow-sm transition-all cursor-pointer"
-                  >
-                    {isSubmitting ? (
-                      <span>Sending to Telegram Bot...</span>
-                    ) : (
-                      <>
-                        <Send className="h-3.5 w-3.5" />
-                        <span>Send Consultation via Telegram Bot</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div className="text-center text-[10px] text-[#9BA1A8] pt-1">
-                Guaranteed response within 4 hours · No spam or aggressive sales calls
-              </div>
-            </form>
-          </div>
-        )}
-
             </motion.div>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {/* Subtle Toast notification */}
       <Toast
         isOpen={showToast}
         onClose={() => setShowToast(false)}
-        title="Quote Sent to Telegram Bot"
-        message="Your consultation details and customized quote summary have been forwarded to our Telegram bot."
+        title="Consultation Quote Sent"
+        message="Your request and estimate summary have been saved to our studio inbox and prepared for Telegram."
         actionLabel={submissionResult?.directUrl ? 'Open Telegram Chat' : undefined}
         actionUrl={submissionResult?.directUrl || undefined}
       />

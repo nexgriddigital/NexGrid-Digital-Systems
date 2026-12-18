@@ -1,3 +1,7 @@
+import auraImg from '../assets/images/case_study_aura_capital_1797618006715.jpg';
+import solisImg from '../assets/images/case_study_solis_store_1797618006927.jpg';
+import vanguardImg from '../assets/images/case_study_vanguard_portal_1797618008512.jpg';
+
 export interface CMSArticle {
   id: string;
   title: string;
@@ -46,65 +50,65 @@ const CMS_STORAGE_KEY = 'nexgrid_cms_content';
 const LEADS_STORAGE_KEY = 'nexgrid_client_leads';
 
 export const INITIAL_CMS_CONTENT: CMSContent = {
-  heroBadge: 'Independent Web Engineering & Digital Studio',
-  heroHeadline: 'We build fast, bespoke websites that grow your business.',
+  heroBadge: 'Independent Web Engineering Studio',
+  heroHeadline: 'Fast, crisp websites built to win clients.',
   heroSubtitle:
-    'NexGrid is a modern web studio. We design and develop custom business websites, online stores, and web apps with guaranteed fixed quotes, zero tech jargon, and 100% full code ownership.',
-  ctaButtonText: 'Calculate Your Estimate',
+    'NexGrid Digital designs and engineers custom business websites, online stores, and web apps with fixed quotes, plain language, and 100% full code ownership.',
+  ctaButtonText: 'Calculate Project Price',
   agencyEmail: 'nexgriddigital@gmail.com',
   agencyPhone: '+251 906697634',
   agencyLocation: 'Addis Ababa, Ethiopia & Working Worldwide',
   workingHours: 'Monday – Friday, 8:30 AM – 5:30 PM EAT',
   turnaroundTime: 'We reply within 4 hours during business days',
-  announcementActive: true,
-  announcementText: '🚀 Spring 2026 Sprints: Now booking new client web builds with guaranteed launch timelines.',
+  announcementActive: false,
+  announcementText: 'Now booking upcoming web design and e-commerce sprints with fixed launch dates.',
   articles: [
     {
       id: 'art-1',
       title: '5 Ways Website Load Speed Directly Boosts Google Search Rankings',
       slug: 'website-speed-boosts-google-rankings',
       excerpt:
-        'A comprehensive guide to Google Core Web Vitals and why modern businesses must prioritize sub-second performance over bloated templates.',
+        'A practical guide to Core Web Vitals and why modern businesses benefit from sub-second load speeds over heavy templates.',
       content:
-        'In 2026, website speed is no longer just a technical metric — it is the number one differentiator for customer retention and Google search visibility. Every 100ms delay drops conversion rates by up to 7%. Our headless approach eliminates unnecessary WordPress plugins and serves pre-rendered HTML across global edge CDNs.',
+        'Website speed is a leading differentiator for visitor retention and Google search visibility. Eliminating unnecessary plugins and serving lean pre-rendered assets keeps bounce rates low and conversions high.',
       author: 'NexGrid Engineering Team',
       category: 'SEO & Performance',
       publishedDate: '2026-03-24',
       readTime: '4 min read',
       status: 'published',
-      coverImage: 'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=800&q=80',
+      coverImage: auraImg,
       views: 1240,
     },
     {
       id: 'art-2',
-      title: 'Ethiopian E-Commerce in 2026: Telebirr, Chapa & Local Payment Gateways',
+      title: 'Ethiopian E-Commerce: Telebirr, Chapa & Local Payment Gateways',
       slug: 'ethiopian-ecommerce-telebirr-chapa-guide',
       excerpt:
-        'How modern merchants in Addis Ababa and East Africa are capturing 2.4x more sales by adopting instant 1-tap mobile checkouts.',
+        'How modern merchants in Addis Ababa and East Africa capture more orders with streamlined mobile checkouts.',
       content:
-        'Local payment integrations like Telebirr SuperApp and Chapa have completely altered the digital commerce landscape. Discover best practices for auto-reconciling transactions, instant SMS receipts, and reducing cart abandonment.',
+        'Local payment integrations like Telebirr SuperApp and Chapa have reshaped digital commerce. Learn practical steps for instant receipts, order reconciliation, and fewer abandoned carts.',
       author: 'NexGrid Strategy',
       category: 'E-Commerce',
       publishedDate: '2026-03-18',
       readTime: '6 min read',
       status: 'published',
-      coverImage: 'https://images.unsplash.com/photo-1556742049-0a67e5572293?auto=format&fit=crop&w=800&q=80',
+      coverImage: solisImg,
       views: 980,
     },
     {
       id: 'art-3',
-      title: 'Headless CMS vs Traditional WordPress: The Honest Breakdown',
-      slug: 'headless-cms-vs-wordpress-breakdown',
+      title: 'Custom Content Editors vs Traditional WordPress',
+      slug: 'custom-cms-vs-wordpress-breakdown',
       excerpt:
-        'Why growing firms are moving away from plugin security vulnerabilities to tailored visual content editors with zero code headaches.',
+        'Why growing firms are stepping away from plugin security overhead toward focused editorial dashboards.',
       content:
-        'WordPress powers millions of websites, but maintenance overhead, vulnerability patches, and sluggish admin dashboards frustrate marketing teams. Our custom CMS provides total freedom with zero maintenance liabilities.',
+        'WordPress powers millions of websites, yet maintenance overhead, vulnerability patches, and sluggish admin screens slow marketing teams down. Focused editors offer speed and safety without coding headaches.',
       author: 'NexGrid Product',
-      category: 'CMS & Web Engineering',
+      category: 'Web Engineering',
       publishedDate: '2026-03-12',
       readTime: '5 min read',
       status: 'published',
-      coverImage: 'https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=800&q=80',
+      coverImage: vanguardImg,
       views: 812,
     },
   ],

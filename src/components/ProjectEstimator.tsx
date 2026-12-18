@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { pricingPresets } from '../data/agencyData';
+import { formatEstimatePrice, pricingPresets } from '../data/agencyData';
 import {
   ConsultationEstimate,
+  EstimateCurrency,
   EstimatorAddons,
   EstimatorState,
   PageScope,
   ProjectCategory,
 } from '../types';
-import { ArrowRight, CheckCircle2, Copy, Check } from 'lucide-react';
+import { ArrowRight, Check, Copy } from 'lucide-react';
 import { AnimatePresence, motion } from 'framer-motion';
 
 interface ProjectEstimatorProps {
@@ -24,15 +25,15 @@ interface ProjectEstimatorProps {
   }) => void;
 }
 
-const PROJECT_TYPE_OPTIONS: { id: ProjectCategory; name: string; price: string }[] = [
-  { id: 'marketing', name: 'Business Website', price: 'From ETB 37,000' },
-  { id: 'ecommerce', name: 'E-Commerce Store', price: 'From ETB 75,000' },
-  { id: 'webapp', name: 'Client Portal / App', price: 'From ETB 98,000' },
-  { id: 'redesign', name: 'Website Redesign', price: 'From ETB 27,000' },
+const PROJECT_TYPE_OPTIONS: { id: ProjectCategory; name: string; baseEtb: number }[] = [
+  { id: 'marketing', name: 'Business Website', baseEtb: 37000 },
+  { id: 'ecommerce', name: 'E-Commerce Store', baseEtb: 75000 },
+  { id: 'webapp', name: 'Client Portal / App', baseEtb: 98000 },
+  { id: 'redesign', name: 'Website Redesign', baseEtb: 27000 },
 ];
 
 const PAGE_SCOPE_OPTIONS: { id: PageScope; label: string; desc: string }[] = [
-  { id: 'starter', label: 'Starter', desc: '1–5 key pages' },
+  { id: 'starter', label: 'Starter', desc: '1–5 pages' },
   { id: 'medium', label: 'Standard', desc: '6–12 pages' },
   { id: 'enterprise', label: 'Expanded', desc: '15+ pages' },
 ];
@@ -41,50 +42,55 @@ const ADDON_OPTIONS: {
   key: keyof EstimatorAddons;
   title: string;
   desc: string;
-  cost: string;
+  costEtb: number | null;
+  costLabel?: string;
 }[] = [
   {
     key: 'cms',
     title: 'Easy Content Editor (CMS)',
-    desc: 'Edit copy, photos, and publish blog articles without code',
-    cost: 'Included in Marketing',
+    desc: 'Edit text, photos, and publish blog articles without code',
+    costEtb: 9000,
+    costLabel: 'Included on Marketing',
   },
   {
     key: 'advancedSeo',
     title: 'Google SEO & Local Search Setup',
-    desc: 'Schema markup, sitemap, and Google Search Console indexing',
-    cost: '+ETB 7,000',
+    desc: 'Schema markup, sitemap, and Search Console indexing',
+    costEtb: 7000,
   },
   {
     key: 'apiIntegrations',
     title: 'Payment Gateway (Telebirr / Chapa / Cards)',
-    desc: 'Telebirr, Chapa, CBE Birr, or card checkout integration',
-    cost: '+ETB 14,000',
+    desc: 'Telebirr, Chapa, CBE Birr, or international card checkout',
+    costEtb: 14000,
   },
   {
     key: 'authPortal',
     title: 'Client Login / Member Portal',
     desc: 'Secure dashboard for customer self-serve access',
-    cost: '+ETB 22,000',
+    costEtb: 22000,
   },
   {
     key: 'expressDelivery',
     title: 'Priority Fast-Track Launch',
-    desc: 'Accelerated turnaround with dedicated sprint resources',
-    cost: '+ETB 12,000',
+    desc: 'Accelerated delivery with dedicated sprint capacity',
+    costEtb: 12000,
   },
 ];
 
-/** Interactive ETB pricing and launch-timeline calculator for custom web builds. */
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+
+/** Interactive ETB/USD pricing and delivery-timeline calculator for custom web builds. */
 export const ProjectEstimator: React.FC<ProjectEstimatorProps> = ({
   preselectedType,
   onOpenConsultationModal,
   onApplyEstimateToContact,
 }) => {
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
   const [state, setState] = useState<EstimatorState>({
     projectType: preselectedType ?? 'marketing',
     pageScope: 'medium',
+    currency: 'ETB',
     addons: {
       cms: true,
       authPortal: false,
@@ -100,45 +106,45 @@ export const ProjectEstimator: React.FC<ProjectEstimatorProps> = ({
     }
   }, [preselectedType]);
 
-  // Calculate fixed ETB pricing and estimated weeks from selected parameters
+  // Calculate fixed ETB total and estimated schedule from current selections
   const baseConfig = pricingPresets[state.projectType];
-  let calculatedPrice = baseConfig.basePrice;
+  let calculatedEtb = baseConfig.basePriceEtb;
   let estimatedDays = baseConfig.baseDays;
 
   if (state.pageScope === 'starter') {
-    calculatedPrice -= 8000;
+    calculatedEtb -= 8000;
     estimatedDays -= 4;
   } else if (state.pageScope === 'enterprise') {
-    calculatedPrice += 20000;
+    calculatedEtb += 20000;
     estimatedDays += 10;
   }
 
-  if (state.addons.cms && state.projectType !== 'marketing') calculatedPrice += 9000;
+  if (state.addons.cms && state.projectType !== 'marketing') calculatedEtb += 9000;
   if (state.addons.authPortal) {
-    calculatedPrice += 22000;
+    calculatedEtb += 22000;
     estimatedDays += 7;
   }
-  if (state.addons.advancedSeo) calculatedPrice += 7000;
+  if (state.addons.advancedSeo) calculatedEtb += 7000;
   if (state.addons.apiIntegrations) {
-    calculatedPrice += 14000;
+    calculatedEtb += 14000;
     estimatedDays += 5;
   }
   if (state.addons.expressDelivery) {
-    calculatedPrice += 12000;
+    calculatedEtb += 12000;
     estimatedDays = Math.max(14, Math.round(estimatedDays * 0.7));
   }
 
   const timelineWeeks = Math.ceil(estimatedDays / 7);
+  const formattedTotal = formatEstimatePrice(calculatedEtb, state.currency);
 
-  const getActiveAddonsList = (): string[] => {
-    return [
+  const getActiveAddonsList = (): string[] =>
+    [
       state.addons.cms ? 'Easy Content Editor (CMS)' : null,
       state.addons.advancedSeo ? 'Google SEO & Local Search Setup' : null,
       state.addons.apiIntegrations ? 'Payment Gateway (Telebirr / Chapa / Cards)' : null,
       state.addons.authPortal ? 'Client Login / Member Portal' : null,
       state.addons.expressDelivery ? 'Priority Fast-Track Launch' : null,
     ].filter((item): item is string => Boolean(item));
-  };
 
   const getScopeLabel = (): string => {
     if (state.pageScope === 'starter') return 'Starter (1–5 pages)';
@@ -153,7 +159,7 @@ export const ProjectEstimator: React.FC<ProjectEstimatorProps> = ({
     const estimate: ConsultationEstimate = {
       projectType: baseConfig.title,
       scopeLevel: scopeLabel,
-      estimatedPrice: `ETB ${calculatedPrice.toLocaleString()}`,
+      estimatedPrice: formattedTotal,
       estimatedWeeks: `~${timelineWeeks} wks`,
       addonsList: activeAddonsList,
       inclusions: [
@@ -166,68 +172,87 @@ export const ProjectEstimator: React.FC<ProjectEstimatorProps> = ({
 
     onOpenConsultationModal(estimate);
 
-    if (onApplyEstimateToContact) {
-      onApplyEstimateToContact({
-        projectType: baseConfig.title,
-        estimatedBudget: `ETB ${calculatedPrice.toLocaleString()}`,
-        targetTimeline: `${timelineWeeks} weeks`,
-        scopeSummary: `${baseConfig.title} (${scopeLabel}) with ${activeAddonsList.join(', ') || 'standard inclusions'}`,
-      });
-    }
+    onApplyEstimateToContact?.({
+      projectType: baseConfig.title,
+      estimatedBudget: formattedTotal,
+      targetTimeline: `${timelineWeeks} weeks`,
+      scopeSummary: `${baseConfig.title} (${scopeLabel}) with ${activeAddonsList.join(', ') || 'standard inclusions'}`,
+    });
   };
 
   const handleCopyQuote = async () => {
     const activeAddonsList = getActiveAddonsList().join(', ') || 'Standard inclusions';
     const scopeLabel = getScopeLabel();
 
-    const textToCopy = `NexGrid Project Cost Estimate:
+    const textToCopy = `NexGrid Digital Project Estimate:
 - Project Type: ${baseConfig.title}
 - Scope Level: ${scopeLabel}
-- Features & Add-ons: ${activeAddonsList}
-- Estimated Total: ETB ${calculatedPrice.toLocaleString()} (Fixed Price Guarantee)
-- Timeline to Launch: ~${timelineWeeks} wks (From kickoff sprint)
+- Selected Features: ${activeAddonsList}
+- Estimated Total: ${formattedTotal} (Fixed Quote Guarantee)
+- Timeline: ~${timelineWeeks} wks
 - Inclusions: 100% Code Ownership, Mobile Testing, Sub-second Speed, 30-Day Warranty.
-Consultation: nexgriddigital@gmail.com`;
+Contact: nexgriddigital@gmail.com`;
 
     try {
       await navigator.clipboard.writeText(textToCopy);
-    } finally {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2200);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('failed');
     }
+    window.setTimeout(() => setCopyStatus('idle'), 2400);
   };
 
   return (
-    <section id="estimator" className="py-16 lg:py-24 border-b border-[#3A3E45] bg-[#141619]">
+    <section id="estimator" className="py-18 lg:py-24 border-b border-[#D6E6F2] bg-[#FFFFFF]">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-          className="max-w-2xl space-y-3 mb-10"
-        >
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#C8CCD1]">
-            Transparent Pricing
-          </div>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-metallic-silver [text-wrap:balance]">
-            Instant project cost estimator.
-          </h2>
-          <p className="text-base text-[#C8CCD1]">
-            No guessing games or vague &ldquo;it depends&rdquo; answers. Select your project specifications below for a transparent, real-world estimate in seconds.
-          </p>
-        </motion.div>
+        {/* Header + Currency Toggle */}
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, amount: 0.2 }}
+            transition={{ duration: 0.45, ease: EASE_OUT }}
+            className="max-w-2xl space-y-3"
+          >
+            <div className="text-xs font-semibold text-[#0369A1]">Transparent pricing</div>
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#0B1C2E] [text-wrap:balance]">
+              Instant project cost estimator.
+            </h2>
+            <p className="text-base text-[#3C556B]">
+              Pick your build type, size, and features for a clear fixed-price estimate in Ethiopian Birr or US Dollars.
+            </p>
+          </motion.div>
 
-        {/* Two-Column Calculator Interface */}
+          {/* ETB / USD Switcher */}
+          <div
+            role="group"
+            aria-label="Select quote currency"
+            className="inline-flex self-start sm:self-auto rounded-lg bg-[#F4F9FD] p-1 border border-[#D6E6F2]"
+          >
+            {(['ETB', 'USD'] as EstimateCurrency[]).map((curr) => (
+              <button
+                key={curr}
+                type="button"
+                onClick={() => setState((prev) => ({ ...prev, currency: curr }))}
+                className={`cursor-pointer rounded-md px-3.5 py-1.5 text-xs font-mono-code font-semibold transition-all whitespace-nowrap ${
+                  state.currency === curr
+                    ? 'bg-[#FFFFFF] text-[#0369A1] shadow-xs'
+                    : 'text-[#5A7388] hover:text-[#0B1C2E]'
+                }`}
+              >
+                {curr}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Two-Column Calculator */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Controls Column */}
-          <div className="lg:col-span-7 space-y-6">
-            {/* Step 1: Project Type */}
-            <div className="rounded-xl border border-[#3A3E45] bg-[#23262B] p-5 sm:p-6 space-y-3 shadow-lg shadow-black/20">
-              <div className="text-xs font-semibold text-[#C8CCD1] uppercase tracking-wider">
-                Step 1: Choose Your Project Type
-              </div>
+          <div className="lg:col-span-7 space-y-8">
+            {/* Step 1 */}
+            <div className="space-y-3">
+              <div className="text-xs font-semibold text-[#0B1C2E]">1. Choose your project type</div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {PROJECT_TYPE_OPTIONS.map((item) => {
                   const isSelected = state.projectType === item.id;
@@ -236,25 +261,25 @@ Consultation: nexgriddigital@gmail.com`;
                       key={item.id}
                       type="button"
                       onClick={() => setState((prev) => ({ ...prev, projectType: item.id }))}
-                      className={`p-3.5 rounded-lg border text-left transition-all cursor-pointer ${
+                      className={`cursor-pointer rounded-xl border p-4 text-left transition-all ${
                         isSelected
-                          ? 'border-[#FFFFFF] bg-[#141619] text-[#FFFFFF] font-semibold ring-1 ring-[#FFFFFF]/40'
-                          : 'border-[#3A3E45] bg-[#1A1D22] text-[#C8CCD1] hover:border-[#C8CCD1] hover:text-[#F5F6F7]'
+                          ? 'border-[#0284C7] bg-[#F4F9FD] ring-1 ring-[#0284C7]/25'
+                          : 'border-[#D6E6F2] bg-[#FFFFFF] hover:border-[#7AC4EA]'
                       }`}
                     >
-                      <div className="font-semibold text-sm text-[#F5F6F7]">{item.name}</div>
-                      <div className="text-xs text-[#C8CCD1] font-mono-code tabular-nums mt-0.5">{item.price}</div>
+                      <div className="text-sm font-semibold text-[#0B1C2E]">{item.name}</div>
+                      <div className="mt-0.5 font-mono-code text-xs text-[#5A7388] tabular-nums">
+                        From {formatEstimatePrice(item.baseEtb, state.currency)}
+                      </div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Step 2: Scale & Pages */}
-            <div className="rounded-xl border border-[#3A3E45] bg-[#23262B] p-5 sm:p-6 space-y-3 shadow-lg shadow-black/20">
-              <div className="text-xs font-semibold text-[#C8CCD1] uppercase tracking-wider">
-                Step 2: Estimated Size &amp; Pages
-              </div>
+            {/* Step 2 */}
+            <div className="space-y-3 pt-2 border-t border-[#EAF4FB]">
+              <div className="text-xs font-semibold text-[#0B1C2E]">2. Estimated size &amp; pages</div>
               <div className="grid grid-cols-3 gap-3">
                 {PAGE_SCOPE_OPTIONS.map((scale) => {
                   const isSelected = state.pageScope === scale.id;
@@ -263,35 +288,37 @@ Consultation: nexgriddigital@gmail.com`;
                       key={scale.id}
                       type="button"
                       onClick={() => setState((prev) => ({ ...prev, pageScope: scale.id }))}
-                      className={`p-3 rounded-lg border text-center transition-all cursor-pointer ${
+                      className={`cursor-pointer rounded-xl border p-3.5 text-center transition-all ${
                         isSelected
-                          ? 'border-[#FFFFFF] bg-[#141619] text-[#FFFFFF] font-semibold ring-1 ring-[#FFFFFF]/40'
-                          : 'border-[#3A3E45] bg-[#1A1D22] text-[#C8CCD1] hover:border-[#C8CCD1] hover:text-[#F5F6F7]'
+                          ? 'border-[#0284C7] bg-[#F4F9FD] ring-1 ring-[#0284C7]/25'
+                          : 'border-[#D6E6F2] bg-[#FFFFFF] hover:border-[#7AC4EA]'
                       }`}
                     >
-                      <div className="text-sm font-semibold text-[#F5F6F7]">{scale.label}</div>
-                      <div className="text-xs text-[#C8CCD1] mt-0.5">{scale.desc}</div>
+                      <div className="text-sm font-semibold text-[#0B1C2E]">{scale.label}</div>
+                      <div className="mt-0.5 text-xs text-[#5A7388]">{scale.desc}</div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Step 3: Optional Features */}
-            <div className="rounded-xl border border-[#3A3E45] bg-[#23262B] p-5 sm:p-6 space-y-3 shadow-lg shadow-black/20">
-              <div className="text-xs font-semibold text-[#C8CCD1] uppercase tracking-wider">
-                Step 3: Helpful Features &amp; Add-ons
-              </div>
-              <div className="space-y-2">
+            {/* Step 3 */}
+            <div className="space-y-2.5 pt-2 border-t border-[#EAF4FB]">
+              <div className="text-xs font-semibold text-[#0B1C2E]">3. Optional features &amp; add-ons</div>
+              <div className="divide-y divide-[#EAF4FB] rounded-xl border border-[#D6E6F2] bg-[#FFFFFF]">
                 {ADDON_OPTIONS.map((addon) => {
                   const isChecked = state.addons[addon.key];
+                  const displayCost =
+                    addon.key === 'cms' && state.projectType === 'marketing'
+                      ? addon.costLabel
+                      : addon.costEtb
+                      ? `+${formatEstimatePrice(addon.costEtb, state.currency)}`
+                      : '';
                   return (
                     <label
                       key={addon.key}
-                      className={`flex items-start justify-between p-3 rounded-lg border cursor-pointer transition-colors ${
-                        isChecked
-                          ? 'border-[#C8CCD1] bg-[#141619]'
-                          : 'border-[#3A3E45] bg-[#1A1D22] hover:border-[#C8CCD1]/50'
+                      className={`flex cursor-pointer items-start justify-between gap-4 p-4 transition-colors first:rounded-t-xl last:rounded-b-xl ${
+                        isChecked ? 'bg-[#F4F9FD]' : 'hover:bg-[#FAFCFE]'
                       }`}
                     >
                       <div className="flex items-start gap-3">
@@ -304,19 +331,15 @@ Consultation: nexgriddigital@gmail.com`;
                               addons: { ...prev.addons, [addon.key]: e.target.checked },
                             }))
                           }
-                          className="mt-0.5 h-4 w-4 rounded accent-[#FFFFFF] border-[#3A3E45] bg-[#141619] cursor-pointer"
+                          className="mt-0.5 h-4 w-4 cursor-pointer rounded accent-[#0369A1]"
                         />
                         <div>
-                          <div className="text-sm font-semibold text-[#F5F6F7]">
-                            {addon.title}
-                          </div>
-                          <div className="text-xs text-[#C8CCD1]">
-                            {addon.desc}
-                          </div>
+                          <div className="text-sm font-semibold text-[#0B1C2E]">{addon.title}</div>
+                          <div className="text-xs text-[#5A7388]">{addon.desc}</div>
                         </div>
                       </div>
-                      <span className="text-xs font-semibold font-mono-code text-[#F5F6F7] shrink-0 ml-2">
-                        {addon.cost}
+                      <span className="shrink-0 font-mono-code text-xs font-medium text-[#075985] tabular-nums whitespace-nowrap">
+                        {displayCost}
                       </span>
                     </label>
                   );
@@ -325,117 +348,103 @@ Consultation: nexgriddigital@gmail.com`;
             </div>
           </div>
 
-          {/* Sticky Live Estimate Summary Column */}
-          <div className="lg:col-span-5 sticky top-24">
-            <div className="rounded-2xl border border-[#3A3E45] bg-[#23262B] p-6 sm:p-7 shadow-2xl shadow-black/40 space-y-6">
+          {/* Sticky Estimate Summary Card */}
+          <div className="lg:col-span-5 lg:sticky lg:top-24">
+            <div className="rounded-2xl border border-[#CBE0F0] bg-[#F4F9FD] p-6 sm:p-7 space-y-6">
               <div className="space-y-1">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#C8CCD1]">
-                  Estimated Summary
-                </div>
-                <h3 className="font-display text-xl font-extrabold text-[#FFFFFF]">
+                <div className="text-xs font-semibold text-[#0369A1]">Estimated summary</div>
+                <h3 className="font-display text-xl font-bold text-[#0B1C2E]">
                   {baseConfig.title}
                 </h3>
-                <p className="text-xs text-[#C8CCD1] leading-relaxed">
+                <p className="text-xs leading-relaxed text-[#3C556B]">
                   {baseConfig.description}
                 </p>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 py-4 border-y border-[#3A3E45]">
+              <div className="grid grid-cols-2 gap-4 border-y border-[#D6E6F2] py-5">
                 <div>
-                  <div className="text-xs text-[#C8CCD1]">Estimated Total</div>
+                  <div className="text-xs text-[#5A7388]">Fixed Estimate</div>
                   <AnimatePresence mode="wait">
                     <motion.div
-                      key={calculatedPrice}
+                      key={formattedTotal}
                       initial={{ opacity: 0, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.16 }}
-                      className="text-3xl font-extrabold text-[#FFFFFF] font-mono-code tabular-nums mt-0.5"
+                      transition={{ duration: 0.14 }}
+                      className="mt-0.5 font-mono-code text-2xl sm:text-3xl font-semibold text-[#0369A1] tabular-nums"
                     >
-                      ETB {calculatedPrice.toLocaleString()}
+                      {formattedTotal}
                     </motion.div>
                   </AnimatePresence>
-                  <div className="text-[11px] text-[#C8CCD1] font-medium mt-0.5">
-                    Fixed price guarantee
-                  </div>
                 </div>
 
                 <div>
-                  <div className="text-xs text-[#C8CCD1]">Timeline to Launch</div>
+                  <div className="text-xs text-[#5A7388]">Estimated Launch</div>
                   <AnimatePresence mode="wait">
                     <motion.div
                       key={timelineWeeks}
                       initial={{ opacity: 0, y: 4 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -4 }}
-                      transition={{ duration: 0.16 }}
-                      className="text-3xl font-extrabold text-[#FFFFFF] font-mono-code tabular-nums mt-0.5"
+                      transition={{ duration: 0.14 }}
+                      className="mt-0.5 font-mono-code text-2xl sm:text-3xl font-semibold text-[#0B1C2E] tabular-nums"
                     >
                       ~{timelineWeeks} wks
                     </motion.div>
                   </AnimatePresence>
-                  <div className="text-[11px] text-[#C8CCD1] mt-0.5">
-                    From kickoff sprint
-                  </div>
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#F5F6F7]">
-                  Every NexGrid build includes:
-                </div>
-                <ul className="space-y-1.5 text-xs text-[#C8CCD1]">
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#FFFFFF] shrink-0" />
-                    <span>100% full code &amp; account ownership</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#FFFFFF] shrink-0" />
-                    <span>Sub-second page load optimization</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#FFFFFF] shrink-0" />
-                    <span>Responsive testing on phones &amp; laptops</span>
-                  </li>
-                  <li className="flex items-center gap-2">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#FFFFFF] shrink-0" />
-                    <span>30-day post-launch warranty &amp; training</span>
-                  </li>
-                </ul>
-              </div>
+              <ul className="space-y-2 text-xs text-[#3C556B]">
+                <li className="flex items-center gap-2">
+                  <Check className="h-3.5 w-3.5 shrink-0 text-[#0284C7]" />
+                  <span>100% source code &amp; domain ownership</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="h-3.5 w-3.5 shrink-0 text-[#0284C7]" />
+                  <span>Sub-second speed optimization &amp; mobile QA</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="h-3.5 w-3.5 shrink-0 text-[#0284C7]" />
+                  <span>30-day post-launch warranty &amp; handoff guide</span>
+                </li>
+              </ul>
 
               <div className="space-y-2.5 pt-1">
                 <button
                   type="button"
                   onClick={handleApply}
-                  className="w-full py-3.5 px-4 text-xs font-bold uppercase tracking-wider text-[#141619] bg-[#FFFFFF] hover:bg-[#F5F6F7] active:scale-95 rounded-lg transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer border border-[#FFFFFF]"
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0369A1] px-5 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-sm transition-all hover:bg-[#075985] active:scale-[0.98]"
                 >
-                  <span>Use this quote for consultation</span>
+                  <span>Book Consultation with Quote</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
 
                 <button
                   type="button"
                   onClick={handleCopyQuote}
-                  className="w-full py-2.5 px-4 text-xs font-semibold text-[#F5F6F7] hover:text-[#FFFFFF] bg-[#141619] hover:bg-[#1B1E23] rounded-lg transition-all border border-[#3A3E45] hover:border-[#C8CCD1] flex items-center justify-center gap-2 cursor-pointer"
+                  className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-[#CBE0F0] bg-[#FFFFFF] px-4 py-2.5 text-xs font-semibold text-[#0B1C2E] hover:border-[#0284C7] hover:text-[#0369A1]"
                 >
-                  {copied ? (
+                  {copyStatus === 'copied' ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      <span className="text-emerald-400 font-bold">Estimate Copied to Clipboard!</span>
+                      <Check className="h-3.5 w-3.5 text-emerald-700" />
+                      <span className="text-emerald-700">Quote copied to clipboard</span>
                     </>
+                  ) : copyStatus === 'failed' ? (
+                    <span className="text-rose-700">Clipboard unavailable — use booking button</span>
                   ) : (
                     <>
-                      <Copy className="h-3.5 w-3.5 text-[#C8CCD1]" />
-                      <span>Copy Estimate Summary</span>
+                      <Copy className="h-3.5 w-3.5 text-[#5A7388]" />
+                      <span>Copy estimate summary</span>
                     </>
                   )}
                 </button>
               </div>
-
-              <div className="text-center text-[11px] text-[#C8CCD1]">
-                No obligation. We reply within 4 hours with recommendations.
-              </div>
+              {state.currency === 'USD' && (
+                <p className="text-center text-[11px] text-[#5A7388]">
+                  USD conversion is approximate (ETB 125 ≈ $1 USD). Exact rate locked on your proposal.
+                </p>
+              )}
             </div>
           </div>
         </div>

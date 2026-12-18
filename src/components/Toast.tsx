@@ -1,20 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Bot, X, ExternalLink } from 'lucide-react';
+import { CheckCircle2, X, ExternalLink } from 'lucide-react';
+import { AnimatePresence, motion } from 'framer-motion';
 
 export interface ToastProps {
   isOpen: boolean;
   onClose: () => void;
   title?: string;
   message: string;
-  duration?: number; // ms
+  duration?: number;
   actionLabel?: string;
   actionUrl?: string;
 }
 
+/** Non-blocking notification toast styled in the crisp white & glacial-blue system. */
 export const Toast: React.FC<ToastProps> = ({
   isOpen,
   onClose,
-  title = 'Message Sent to Telegram Bot',
+  title = 'Update Confirmed',
   message,
   duration = 5500,
   actionLabel,
@@ -31,82 +33,72 @@ export const Toast: React.FC<ToastProps> = ({
     setProgress(100);
     const startTime = Date.now();
 
-    const dismissTimer = setTimeout(() => {
-      onClose();
-    }, duration);
-
-    const progressInterval = setInterval(() => {
+    const dismissTimer = window.setTimeout(onClose, duration);
+    const progressInterval = window.setInterval(() => {
       const elapsed = Date.now() - startTime;
-      const remainingPercent = Math.max(0, 100 - (elapsed / duration) * 100);
-      setProgress(remainingPercent);
+      setProgress(Math.max(0, 100 - (elapsed / duration) * 100));
     }, 50);
 
     return () => {
-      clearTimeout(dismissTimer);
-      clearInterval(progressInterval);
+      window.clearTimeout(dismissTimer);
+      window.clearInterval(progressInterval);
     };
   }, [isOpen, duration, onClose]);
 
-  if (!isOpen) return null;
-
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed bottom-6 right-6 z-50 max-w-sm w-full mx-4 sm:mx-0 animate-in fade-in slide-in-from-bottom-5 duration-300"
-    >
-      <div className="relative overflow-hidden rounded-xl border border-[#3A3E45] bg-[#23262B]/95 backdrop-blur-md p-4 shadow-2xl shadow-black/50 text-[#F5F6F7]">
-        <div className="flex items-start gap-3">
-          {/* Subtle Telegram Bot Success Badge */}
-          <div className="relative shrink-0 mt-0.5">
-            <div className="h-8 w-8 rounded-lg bg-[#141619] text-[#F5F6F7] flex items-center justify-center border border-[#3A3E45]">
-              <Bot className="h-4 w-4" />
-            </div>
-            <span className="absolute -bottom-1 -right-1 h-3.5 w-3.5 rounded-full bg-emerald-500 border-2 border-[#23262B] flex items-center justify-center">
-              <CheckCircle2 className="h-2.5 w-2.5 text-[#141619] stroke-[3]" />
-            </span>
-          </div>
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          role="status"
+          aria-live="polite"
+          initial={{ opacity: 0, y: 16, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 12, scale: 0.98 }}
+          transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          className="fixed bottom-5 right-5 z-50 max-w-sm w-[calc(100%-2.5rem)] sm:w-full"
+        >
+          <div className="relative overflow-hidden rounded-xl border border-[#D6E6F2] bg-[#FFFFFF]/95 p-4 text-[#0B1C2E] shadow-xl shadow-sky-900/10 backdrop-blur-md">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#EAF4FB] text-[#0369A1]">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
 
-          {/* Toast Copy */}
-          <div className="flex-1 pr-2">
-            <div className="text-xs font-bold text-[#F5F6F7] flex items-center gap-1.5">
-              <span>{title}</span>
-            </div>
-            <p className="text-xs text-[#C8CCD1] mt-0.5 leading-relaxed">
-              {message}
-            </p>
+              <div className="flex-1 pr-2">
+                <div className="text-xs font-semibold text-[#0B1C2E]">{title}</div>
+                <p className="mt-0.5 text-xs leading-relaxed text-[#3C556B]">{message}</p>
 
-            {actionUrl && (
-              <a
-                href={actionUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#FFFFFF] hover:text-[#C8CCD1] mt-1.5 underline underline-offset-2"
+                {actionUrl && (
+                  <a
+                    href={actionUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0369A1] hover:text-[#075985] underline underline-offset-2"
+                  >
+                    <span>{actionLabel || 'Open link'}</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close notification"
+                className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#5A7388] hover:bg-[#EAF4FB] hover:text-[#0B1C2E]"
               >
-                <span>{actionLabel || 'View in Telegram'}</span>
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            )}
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="absolute right-0 bottom-0 left-0 h-[2px] bg-[#EAF4FB]">
+              <div
+                className="h-full origin-left bg-linear-to-r from-[#0369A1] to-[#38BDF8]"
+                style={{ transform: `scaleX(${progress / 100})` }}
+              />
+            </div>
           </div>
-
-          {/* Dismiss Button */}
-          <button
-            onClick={onClose}
-            aria-label="Close notification"
-            className="shrink-0 h-6 w-6 rounded-md flex items-center justify-center text-[#C8CCD1] hover:text-[#FFFFFF] hover:bg-[#3A3E45]/60 transition-colors cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-
-        {/* Subtle timer progress bar */}
-        <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#141619]">
-          <div
-            className="h-full bg-[#C8CCD1] transition-all duration-75 ease-linear"
-            style={{ width: `${progress}%` }}
-          />
-        </div>
-      </div>
-    </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 };

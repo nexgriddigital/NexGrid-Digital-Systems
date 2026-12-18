@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { agencyContactInfo } from '../data/agencyData';
 import { ContactFormData } from '../types';
-import { CheckCircle2, Mail, Phone, Clock, Download, ArrowRight, ShieldCheck, MessageCircle, ExternalLink } from 'lucide-react';
+import { Check, Mail, Phone, Clock, Download, ArrowRight, MessageCircle, ExternalLink } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { sendTelegramNotification, ConsultationSubmission } from '../services/telegramService';
-import { saveClientLead } from '../services/cmsService';
+import { CMSContent, getCMSContent, saveClientLead } from '../services/cmsService';
 import { Toast } from './Toast';
 
 interface ContactSectionProps {
@@ -12,10 +11,11 @@ interface ContactSectionProps {
   initialData?: Partial<ContactFormData>;
 }
 
-const EASE_OUT_EXPO = [0.22, 1, 0.36, 1] as const;
+const EASE_OUT = [0.16, 1, 0.3, 1] as const;
 
-/** Two-column project inquiry form with Telegram Bot dispatch, CMS lead storage, and `.txt` brief export. */
+/** Two-column project inquiry form synced live with CMS contact info, Telegram delivery, and lead persistence. */
 export const ContactSection: React.FC<ContactSectionProps> = ({ initialData }) => {
+  const [cmsContent, setCmsContent] = useState<CMSContent>(getCMSContent);
   const [formData, setFormData] = useState<ContactFormData>({
     name: '',
     email: '',
@@ -31,14 +31,19 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ initialData }) =
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [directTelegramUrl, setDirectTelegramUrl] = useState<string | null>(null);
   const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('Inquiry & specifications successfully forwarded to our Telegram bot.');
+  const [toastMessage, setToastMessage] = useState('Inquiry received and queued for review.');
+
+  useEffect(() => {
+    const handleCmsUpdate = (e: CustomEvent<CMSContent>) => {
+      if (e.detail) setCmsContent(e.detail);
+    };
+    window.addEventListener('nexgrid_cms_update', handleCmsUpdate as EventListener);
+    return () => window.removeEventListener('nexgrid_cms_update', handleCmsUpdate as EventListener);
+  }, []);
 
   useEffect(() => {
     if (initialData) {
-      setFormData((prev) => ({
-        ...prev,
-        ...initialData,
-      }));
+      setFormData((prev) => ({ ...prev, ...initialData }));
     }
   }, [initialData]);
 
@@ -50,8 +55,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ initialData }) =
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
       newErrors.email = 'Please enter a valid email address.';
     }
-    if (!formData.projectScopeNotes.trim() || formData.projectScopeNotes.length < 5) {
-      newErrors.projectScopeNotes = 'Please tell us a little bit about what you need.';
+    if (!formData.projectScopeNotes.trim() || formData.projectScopeNotes.trim().length < 5) {
+      newErrors.projectScopeNotes = 'Please share a brief note about what you need.';
     }
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
@@ -66,7 +71,7 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ initialData }) =
     const submission: ConsultationSubmission = {
       name: formData.name.trim(),
       email: formData.email.trim(),
-      phone: 'Provided via website contact form',
+      phone: 'Website contact form',
       company: formData.company.trim(),
       notes: formData.projectScopeNotes.trim(),
       estimate: {
@@ -80,11 +85,8 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ initialData }) =
     };
 
     const res = await sendTelegramNotification(submission);
-    if (res.directUrl) {
-      setDirectTelegramUrl(res.directUrl);
-    }
+    if (res.directUrl) setDirectTelegramUrl(res.directUrl);
 
-    // Persist lead for Admin CMS
     saveClientLead({
       name: formData.name.trim(),
       email: formData.email.trim(),
@@ -96,35 +98,30 @@ export const ContactSection: React.FC<ContactSectionProps> = ({ initialData }) =
       notes: formData.projectScopeNotes.trim(),
     });
 
-    if (res.success) {
-      setToastMessage('Inquiry successfully delivered to our Telegram bot! We review and reply within 4 hours.');
-    } else {
-      setToastMessage('Inquiry received! We have prepared your requirements for our Telegram bot & team.');
-    }
+    setToastMessage(
+      res.success
+        ? 'Your inquiry was delivered straight to our team. We reply within 4 business hours.'
+        : 'Inquiry saved! You can also continue the conversation directly on Telegram.'
+    );
     setShowToast(true);
-
     setIsSubmitting(false);
     setIsSubmitted(true);
   };
 
   const handleDownloadBrief = () => {
-    const briefContent = `===========================================
-NEXGRID DIGITAL SOLUTIONS — PROJECT BRIEF
-===========================================
+    const briefContent = `NEXGRID DIGITAL — PROJECT BRIEF
 Date: ${new Date().toLocaleDateString()}
-Contact Name: ${formData.name}
+Name: ${formData.name}
 Email: ${formData.email}
-Company / Business: ${formData.company || 'Not specified'}
+Company: ${formData.company || 'Not specified'}
 Project Type: ${formData.projectType}
 Budget Target: ${formData.estimatedBudget}
-Target Timeline: ${formData.targetTimeline}
+Timeline: ${formData.targetTimeline}
 
 PROJECT DETAILS:
 ${formData.projectScopeNotes}
 
-NexGrid Email: ${agencyContactInfo.email}
-Promise: Fixed pricing, 100% code ownership, 30-day warranty.
-===========================================`;
+Studio Email: ${cmsContent.agencyEmail}`;
 
     const blob = new Blob([briefContent], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -135,142 +132,117 @@ Promise: Fixed pricing, 100% code ownership, 30-day warranty.
     URL.revokeObjectURL(url);
   };
 
+  const inputBaseClass =
+    'w-full rounded-lg border bg-[#FFFFFF] px-3.5 py-2.5 text-sm text-[#0B1C2E] placeholder:text-[#7E96AA] focus:outline-none focus:ring-2 focus:ring-[#0284C7]/25 focus:border-[#0284C7]';
+
   return (
-    <section id="contact" className="py-16 lg:py-24 border-b border-[#3A3E45] bg-[#181B1F] overflow-hidden">
+    <section id="contact" className="py-18 lg:py-24 border-b border-[#D6E6F2] bg-[#F4F9FD]">
       <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
-          {/* Left Column: Direct Contact & Guarantees */}
+          {/* Left Column: Direct Details synced with CMS */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.5, ease: EASE_OUT_EXPO }}
+            transition={{ duration: 0.45, ease: EASE_OUT }}
             className="lg:col-span-5 space-y-6"
           >
             <div className="space-y-3">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#C8CCD1]">
-                Start a Conversation
-              </div>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#F5F6F7] tracking-tight [text-wrap:balance]">
-                Let&apos;s discuss your next website.
+              <div className="text-xs font-semibold text-[#0369A1]">Start a project</div>
+              <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#0B1C2E] [text-wrap:balance]">
+                Tell us what you&apos;re building.
               </h2>
-              <p className="text-base text-[#C8CCD1]">
-                Share a few details about your project. We&apos;ll reply within 4 hours with honest recommendations, scope ideas, and a transparent fixed quote.
+              <p className="text-base leading-relaxed text-[#3C556B]">
+                {cmsContent.turnaroundTime} with practical recommendations and a fixed-price quote.
               </p>
             </div>
 
-            {/* Direct Contact Cards */}
-            <div className="rounded-xl border border-[#3A3E45] bg-[#23262B] p-5 space-y-3.5 shadow-lg shadow-black/20">
+            <div className="space-y-4 border-y border-[#D6E6F2] py-6 text-sm">
               <a
-                href={`mailto:${agencyContactInfo.email}`}
-                className="flex items-center gap-3 text-sm text-[#C8CCD1] hover:text-[#FFFFFF] transition-colors"
+                href={`mailto:${cmsContent.agencyEmail}`}
+                className="flex items-center gap-3 text-[#3C556B] hover:text-[#0369A1]"
               >
-                <div className="h-8 w-8 rounded-lg bg-[#141619] text-[#F5F6F7] flex items-center justify-center shrink-0 border border-[#3A3E45]">
-                  <Mail className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="text-[11px] text-[#C8CCD1]">Email us directly</div>
-                  <div className="font-semibold text-[#F5F6F7]">{agencyContactInfo.email}</div>
-                </div>
+                <Mail className="h-4 w-4 shrink-0 text-[#0284C7]" />
+                <span className="font-medium text-[#0B1C2E]">{cmsContent.agencyEmail}</span>
               </a>
 
               <a
-                href={`tel:${agencyContactInfo.phone.replace(/\s+/g, '')}`}
-                className="flex items-center gap-3 text-sm text-[#C8CCD1] hover:text-[#FFFFFF] transition-colors"
+                href={`tel:${cmsContent.agencyPhone.replace(/\s+/g, '')}`}
+                className="flex items-center gap-3 text-[#3C556B] hover:text-[#0369A1]"
               >
-                <div className="h-8 w-8 rounded-lg bg-[#141619] text-[#F5F6F7] flex items-center justify-center shrink-0 border border-[#3A3E45]">
-                  <Phone className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="text-[11px] text-[#C8CCD1]">Call / WhatsApp directly</div>
-                  <div className="font-semibold text-[#F5F6F7]">{agencyContactInfo.phone}</div>
-                </div>
+                <Phone className="h-4 w-4 shrink-0 text-[#0284C7]" />
+                <span className="font-medium text-[#0B1C2E]">{cmsContent.agencyPhone}</span>
               </a>
 
-              <div className="flex items-center gap-3 text-sm text-[#C8CCD1]">
-                <div className="h-8 w-8 rounded-lg bg-[#141619] text-[#F5F6F7] flex items-center justify-center shrink-0 border border-[#3A3E45]">
-                  <Clock className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="text-[11px] text-[#C8CCD1]">Working hours</div>
-                  <div className="font-medium text-[#F5F6F7]">{agencyContactInfo.workingHours}</div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 text-sm text-[#C8CCD1]">
-                <div className="h-8 w-8 rounded-lg bg-[#141619] text-[#F5F6F7] flex items-center justify-center shrink-0 border border-[#3A3E45]">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="text-[11px] text-[#C8CCD1]">Response guarantee</div>
-                  <div className="font-medium text-[#F5F6F7]">{agencyContactInfo.turnaroundTime}</div>
-                </div>
+              <div className="flex items-center gap-3 text-[#3C556B]">
+                <Clock className="h-4 w-4 shrink-0 text-[#0284C7]" />
+                <span>{cmsContent.workingHours}</span>
               </div>
             </div>
 
-            {/* Reassurance points */}
-            <div className="space-y-2 text-xs text-[#C8CCD1]">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#FFFFFF] shrink-0" />
-                <span>Zero sales pressure or obligation</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#FFFFFF] shrink-0" />
-                <span>Transparent, fixed-price quotes</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-[#FFFFFF] shrink-0" />
-                <span>Direct consultation with lead builder</span>
-              </div>
-            </div>
-
+            <ul className="space-y-2 text-xs text-[#3C556B]">
+              <li className="flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 text-[#0284C7]" />
+                <span>Zero sales pressure or commitment</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 text-[#0284C7]" />
+                <span>Itemized fixed-price proposal</span>
+              </li>
+              <li className="flex items-center gap-2">
+                <Check className="h-3.5 w-3.5 text-[#0284C7]" />
+                <span>Direct reply from the lead engineer</span>
+              </li>
+            </ul>
           </motion.div>
 
-          {/* Right Column: Clean Project Inquiry Form */}
+          {/* Right Column: Clean White Form */}
           <motion.div
-            initial={{ opacity: 0, y: 24 }}
+            initial={{ opacity: 0, y: 18 }}
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
-            transition={{ duration: 0.55, delay: 0.08, ease: EASE_OUT_EXPO }}
+            transition={{ duration: 0.5, delay: 0.06, ease: EASE_OUT }}
             className="lg:col-span-7"
           >
-            <div className="rounded-xl border border-[#3A3E45] bg-[#23262B] p-6 sm:p-8 shadow-xl shadow-black/30">
-              
+            <div className="rounded-2xl border border-[#D6E6F2] bg-[#FFFFFF] p-6 sm:p-8 shadow-sm shadow-sky-900/5">
               {isSubmitted ? (
                 <div className="py-8 text-center space-y-4">
-                  <div className="mx-auto h-12 w-12 rounded-full bg-[#141619] border border-[#3A3E45] text-emerald-400 flex items-center justify-center">
-                    <CheckCircle2 className="h-6 w-6" />
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#EAF4FB] text-[#0369A1]">
+                    <Check className="h-6 w-6" />
                   </div>
-                  <h3 className="font-display text-2xl font-bold text-[#F5F6F7]">
-                    Thank you! We received your inquiry.
+                  <h3 className="font-display text-2xl font-bold text-[#0B1C2E]">
+                    Thank you, {formData.name.split(' ')[0] || 'there'}.
                   </h3>
-                  <p className="text-sm text-[#C8CCD1] max-w-md mx-auto">
-                    We are reviewing your requirements and will reply to <strong className="text-[#FFFFFF]">{formData.email}</strong> within 4 business hours with initial notes and recommendations.
+                  <p className="mx-auto max-w-md text-sm text-[#3C556B]">
+                    We received your project brief and will reply to{' '}
+                    <strong className="text-[#0B1C2E]">{formData.email}</strong> within 4 business hours.
                   </p>
 
-                  <div className="pt-4 flex flex-wrap justify-center gap-3">
+                  <div className="flex flex-wrap justify-center gap-3 pt-4">
                     {directTelegramUrl && (
                       <a
                         href={directTelegramUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-bold text-[#141619] bg-[#FFFFFF] hover:bg-[#F5F6F7] rounded-lg transition-colors"
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#0369A1] px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] hover:bg-[#075985]"
                       >
                         <MessageCircle className="h-4 w-4" />
-                        <span>Chat via Telegram</span>
+                        <span>Continue on Telegram</span>
                         <ExternalLink className="h-3 w-3" />
                       </a>
                     )}
                     <button
+                      type="button"
                       onClick={handleDownloadBrief}
-                      className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#F5F6F7] bg-[#141619] border border-[#3A3E45] rounded-lg hover:border-[#C8CCD1] transition-colors cursor-pointer"
+                      className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#CBE0F0] bg-[#F4F9FD] px-4 py-2.5 text-xs font-semibold text-[#075985] hover:border-[#0284C7]"
                     >
                       <Download className="h-3.5 w-3.5" />
-                      <span>Download Copy of Your Brief (.txt)</span>
+                      <span>Download Brief (.txt)</span>
                     </button>
                     <button
+                      type="button"
                       onClick={() => setIsSubmitted(false)}
-                      className="px-4 py-2.5 text-xs font-medium text-[#C8CCD1] hover:text-[#FFFFFF] cursor-pointer"
+                      className="cursor-pointer px-4 py-2.5 text-xs font-medium text-[#5A7388] hover:text-[#0B1C2E]"
                     >
                       Send Another Note
                     </button>
@@ -280,64 +252,60 @@ Promise: Fixed pricing, 100% code ownership, 30-day warranty.
                 <form onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#F5F6F7] mb-1.5">
+                      <label htmlFor="contact-name" className="mb-1.5 block text-xs font-semibold text-[#0B1C2E]">
                         Your Name *
                       </label>
                       <input
+                        id="contact-name"
                         type="text"
                         placeholder="Your full name"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                        className={`w-full px-3.5 py-2.5 text-sm rounded-lg border bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50 ${
-                          errors.name ? 'border-rose-400' : 'border-[#3A3E45]'
-                        }`}
+                        className={`${inputBaseClass} ${errors.name ? 'border-rose-500' : 'border-[#CBE0F0]'}`}
                       />
-                      {errors.name && (
-                        <div className="text-[11px] text-rose-400 mt-1">{errors.name}</div>
-                      )}
+                      {errors.name && <div className="mt-1 text-[11px] text-rose-700">{errors.name}</div>}
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#F5F6F7] mb-1.5">
+                      <label htmlFor="contact-email" className="mb-1.5 block text-xs font-semibold text-[#0B1C2E]">
                         Email Address *
                       </label>
                       <input
+                        id="contact-email"
                         type="email"
                         placeholder="you@company.com"
                         value={formData.email}
                         onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                        className={`w-full px-3.5 py-2.5 text-sm rounded-lg border bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50 ${
-                          errors.email ? 'border-rose-400' : 'border-[#3A3E45]'
-                        }`}
+                        className={`${inputBaseClass} ${errors.email ? 'border-rose-500' : 'border-[#CBE0F0]'}`}
                       />
-                      {errors.email && (
-                        <div className="text-[11px] text-rose-400 mt-1">{errors.email}</div>
-                      )}
+                      {errors.email && <div className="mt-1 text-[11px] text-rose-700">{errors.email}</div>}
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#F5F6F7] mb-1.5">
-                        Business / Company Name
+                      <label htmlFor="contact-company" className="mb-1.5 block text-xs font-semibold text-[#0B1C2E]">
+                        Business / Company
                       </label>
                       <input
+                        id="contact-company"
                         type="text"
-                        placeholder="Your company, brand, or project name"
+                        placeholder="Company or project name"
                         value={formData.company}
                         onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#3A3E45] bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50"
+                        className={`${inputBaseClass} border-[#CBE0F0]`}
                       />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#F5F6F7] mb-1.5">
+                      <label htmlFor="contact-type" className="mb-1.5 block text-xs font-semibold text-[#0B1C2E]">
                         Project Type
                       </label>
                       <select
+                        id="contact-type"
                         value={formData.projectType}
                         onChange={(e) => setFormData({ ...formData, projectType: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#3A3E45] bg-[#141619] text-[#F5F6F7] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50"
+                        className={`${inputBaseClass} border-[#CBE0F0]`}
                       >
                         <option>Business &amp; Marketing Website</option>
                         <option>E-Commerce &amp; Online Store</option>
@@ -350,92 +318,68 @@ Promise: Fixed pricing, 100% code ownership, 30-day warranty.
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-xs font-semibold text-[#F5F6F7] mb-1.5">
+                      <label htmlFor="contact-budget" className="mb-1.5 block text-xs font-semibold text-[#0B1C2E]">
                         Estimated Budget
                       </label>
-                      <select
+                      <input
+                        id="contact-budget"
+                        type="text"
                         value={formData.estimatedBudget}
                         onChange={(e) => setFormData({ ...formData, estimatedBudget: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#3A3E45] bg-[#141619] text-[#F5F6F7] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50"
-                      >
-                        <option>ETB 30,000 – ETB 50,000 (Starter Website)</option>
-                        <option>ETB 50,000 – ETB 90,000 (Growth / E-Commerce)</option>
-                        <option>ETB 90,000 – ETB 160,000 (Custom Portal / Platform)</option>
-                        <option>ETB 160,000+ (Enterprise / Full Suite)</option>
-                        <option>Not sure yet / Need guidance</option>
-                      </select>
+                        className={`${inputBaseClass} border-[#CBE0F0]`}
+                      />
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#F5F6F7] mb-1.5">
-                        Desired Launch Timing
+                      <label htmlFor="contact-timeline" className="mb-1.5 block text-xs font-semibold text-[#0B1C2E]">
+                        Target Launch Timing
                       </label>
-                      <select
+                      <input
+                        id="contact-timeline"
+                        type="text"
                         value={formData.targetTimeline}
                         onChange={(e) => setFormData({ ...formData, targetTimeline: e.target.value })}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-[#3A3E45] bg-[#141619] text-[#F5F6F7] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50"
-                      >
-                        <option>As soon as possible (2–3 weeks)</option>
-                        <option>Normal pace (3–5 weeks)</option>
-                        <option>Planning for next quarter (6–8 weeks)</option>
-                        <option>Flexible / exploring options</option>
-                      </select>
+                        className={`${inputBaseClass} border-[#CBE0F0]`}
+                      />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#F5F6F7] mb-1.5">
-                      Tell us about your project *
+                    <label htmlFor="contact-notes" className="mb-1.5 block text-xs font-semibold text-[#0B1C2E]">
+                      Project Summary *
                     </label>
                     <textarea
+                      id="contact-notes"
                       rows={4}
-                      placeholder="Briefly describe what your business does and what you're hoping to achieve with the new website..."
+                      placeholder="Briefly describe your goals, audience, and any features you need..."
                       value={formData.projectScopeNotes}
                       onChange={(e) => setFormData({ ...formData, projectScopeNotes: e.target.value })}
-                      className={`w-full px-3.5 py-2.5 text-sm rounded-lg border bg-[#141619] text-[#F5F6F7] placeholder:text-[#7E848D] focus:outline-none focus:ring-2 focus:ring-[#C8CCD1]/50 ${
-                        errors.projectScopeNotes ? 'border-rose-400' : 'border-[#3A3E45]'
-                      }`}
+                      className={`${inputBaseClass} ${errors.projectScopeNotes ? 'border-rose-500' : 'border-[#CBE0F0]'}`}
                     />
                     {errors.projectScopeNotes && (
-                      <div className="text-[11px] text-rose-400 mt-1">{errors.projectScopeNotes}</div>
+                      <div className="mt-1 text-[11px] text-rose-700">{errors.projectScopeNotes}</div>
                     )}
                   </div>
 
-                  <div className="pt-2">
-                    <button
-                      type="submit"
-                      disabled={isSubmitting}
-                      className="w-full py-3.5 px-6 text-sm font-bold text-[#141619] bg-[#FFFFFF] hover:bg-[#F5F6F7] active:scale-95 disabled:opacity-50 rounded-lg shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer border border-[#FFFFFF]"
-                    >
-                      {isSubmitting ? (
-                        <span>Sending inquiry...</span>
-                      ) : (
-                        <>
-                          <span>Submit Project Inquiry</span>
-                          <ArrowRight className="h-4 w-4" />
-                        </>
-                      )}
-                    </button>
-                    <div className="text-center text-[11px] text-[#C8CCD1] mt-2">
-                      Guaranteed response within 4 hours · No spam
-                    </div>
-                  </div>
-
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-[#0369A1] px-6 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-sm transition-all hover:bg-[#075985] active:scale-[0.98] disabled:opacity-60"
+                  >
+                    <span>{isSubmitting ? 'Sending inquiry...' : 'Send Project Inquiry'}</span>
+                    {!isSubmitting && <ArrowRight className="h-4 w-4" />}
+                  </button>
                 </form>
               )}
-
             </div>
           </motion.div>
-
         </div>
-
       </div>
 
-      {/* Subtle Telegram Delivery Success Toast */}
       <Toast
         isOpen={showToast}
         onClose={() => setShowToast(false)}
-        title="Delivered to Telegram Bot"
+        title="Inquiry Received"
         message={toastMessage}
         actionLabel={directTelegramUrl ? 'Open Telegram Chat' : undefined}
         actionUrl={directTelegramUrl || undefined}
